@@ -1,6 +1,6 @@
 <?php
 /**
- * API logins inside Two Factor. The XML-RPC gate itself is tested over HTTP (tests/e2e).
+ * Two Factor's API login check.
  *
  * @package Force_2FA
  */
@@ -22,7 +22,6 @@ final class XmlrpcTest extends TestCase {
 		$other   = $this->user( 'editor' );
 		$this->filter_value( 'force_2fa_api_login_allowlist', array( 'SVC_backup', 'not-a-user' ) );
 
-		// Reset the per-request record left by earlier tests.
 		do_action( 'application_password_did_authenticate', new \WP_User( 0 ) );
 		$this->assertFalse( Two_Factor_Core::is_user_api_login_enabled( $service->ID ) );
 

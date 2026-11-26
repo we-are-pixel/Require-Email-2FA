@@ -8,7 +8,6 @@
 $force_2fa_root = getenv( 'FORCE_2FA_TESTS_ROOT' ) ?: sys_get_temp_dir() . '/require-email-2fa';
 $force_2fa_mode = getenv( 'WP_TESTS_MULTISITE' ) ? 'multisite' : 'single';
 
-// Multisite resolves the network from the host.
 $_SERVER['HTTP_HOST']   = 'localhost';
 $_SERVER['SERVER_NAME'] = 'localhost';
 $_SERVER['REQUEST_URI'] = '/';

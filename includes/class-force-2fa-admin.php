@@ -23,7 +23,7 @@ final class Force_2FA_Admin {
 	const SCOPE_FIELD = 'force_2fa_scope';
 
 	/**
-	 * Choice pre-selected in the scope form: everyone who can edit content, but not customers.
+	 * Scope pre-selected in the form: Contributors and up.
 	 */
 	const SUGGESTED_SCOPE = 'edit_posts';
 
@@ -61,7 +61,6 @@ final class Force_2FA_Admin {
 	 * @param bool $network_wide Whether this is a network activation.
 	 */
 	public static function require_network_activation( $network_wide ): void {
-		// Already network-active (e.g. MainWP "Activate" after an upload): nothing to refuse.
 		if ( ! is_multisite() || $network_wide || is_plugin_active_for_network( plugin_basename( FORCE_2FA_FILE ) ) ) {
 			return;
 		}
@@ -141,7 +140,7 @@ final class Force_2FA_Admin {
 	}
 
 	/**
-	 * Whether the current user may choose the scope here (a wp-config.php scope can't be changed).
+	 * Whether the current user can change the scope (not when wp-config.php sets it).
 	 *
 	 * @return bool
 	 */
@@ -150,7 +149,7 @@ final class Force_2FA_Admin {
 	}
 
 	/**
-	 * The one problem worth telling admins about, or ''.
+	 * The warning to show admins, or ''.
 	 *
 	 * @return string
 	 */
@@ -159,7 +158,6 @@ final class Force_2FA_Admin {
 			return __( 'Require Email 2FA is turned off by FORCE_2FA_DISABLE in wp-config.php. Two-factor login is not required.', 'force-email-two-factor' );
 		}
 
-		// On multisite Two Factor must run on every site, not just this one.
 		if ( ! Force_2FA::two_factor_ready() || ( is_multisite() && ! is_plugin_active_for_network( self::TWO_FACTOR_FILE ) ) ) {
 			return __( 'Two-factor login is NOT enforced: Require Email 2FA needs the Two Factor plugin active (network-active on multisite) with its Email method enabled.', 'force-email-two-factor' );
 		}

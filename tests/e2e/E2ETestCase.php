@@ -1,6 +1,6 @@
 <?php
 /**
- * Helpers that log in through wp-login.php and xmlrpc.php like a browser or client would.
+ * End-to-end test helpers.
  *
  * @package Force_2FA
  */
@@ -37,11 +37,18 @@ abstract class E2ETestCase extends \PHPUnit\Framework\TestCase {
 	}
 
 	/**
-	 * Back to the default configuration: everyone in scope, production, Two Factor active.
+	 * Reset the test site before each test.
 	 */
 	protected function setUp(): void {
 		file_put_contents( self::config_file(), "<?php\n" );
 		self::wp( 'eval-file', __DIR__ . '/reset.php' );
+	}
+
+	/**
+	 * Remove the constants this test set.
+	 */
+	protected function tearDown(): void {
+		file_put_contents( self::config_file(), "<?php\n" );
 	}
 
 	/**
@@ -185,7 +192,6 @@ abstract class E2ETestCase extends \PHPUnit\Framework\TestCase {
 	 * The code from the last email WordPress tried to send.
 	 */
 	protected function emailed_code(): string {
-		// Without plugins, so notices from other plugins (WooCommerce) can't get mixed into the output.
 		preg_match( '/\b\d{6,10}\b/', self::wp( 'option', 'get', 'force_2fa_tests_last_mail', '--skip-plugins' ), $code );
 
 		return $code[0];

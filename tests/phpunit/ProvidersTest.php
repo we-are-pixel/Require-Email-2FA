@@ -12,7 +12,7 @@ use Two_Factor_Totp;
 use WP_User;
 
 /**
- * The email floor and the primary method.
+ * Which methods users are asked for.
  */
 final class ProvidersTest extends TestCase {
 

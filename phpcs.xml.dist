@@ -22,7 +22,7 @@
 				<element value="force_2fa"/>
 			</property>
 		</properties>
-		<!-- Views are included inside a method, so their variables are local, not globals. -->
+		<!-- View variables are local: views are included inside a method. -->
 		<exclude-pattern>*/includes/views/*</exclude-pattern>
 	</rule>
 </ruleset>

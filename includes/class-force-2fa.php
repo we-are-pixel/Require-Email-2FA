@@ -40,7 +40,7 @@ final class Force_2FA {
 	}
 
 	/**
-	 * Start the parts. Enforcement is skipped when the kill switch is on.
+	 * Start the plugin; skip enforcement when FORCE_2FA_DISABLE is on.
 	 */
 	private function __construct() {
 		$this->policy = new Force_2FA_Policy();

@@ -17,6 +17,5 @@ file_put_contents(
 	)
 );
 
-// Forget earlier checks so the next one asks "GitHub" again.
 delete_site_option( 'external_updates-Require-Email-2FA-main' );
 delete_site_transient( 'update_plugins' );

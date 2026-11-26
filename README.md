@@ -12,7 +12,7 @@ Updates show up in MainWP like any other plugin. Update a few sites first, check
 
 ## If something goes wrong
 
-- **Emails don't arrive, so nobody can log in:** add `define( 'FORCE_2FA_DISABLE', true );` to `wp-config.php`, fix the email, then remove the line.
+- **Emails don't arrive, so nobody can log in:** deactivate Two Factor (`wp plugin deactivate two-factor`, or rename its folder over SFTP), fix the email, then activate it again. `FORCE_2FA_DISABLE` alone is not enough: anyone who ever saved their profile keeps getting email codes.
 - **You need the previous version back:** upload the older zip in MainWP with "Overwrite existing".
 - **The plugin is suddenly inactive:** someone renamed the `Require-Email-2FA-main` folder or `force-email-two-factor.php`. Put the names back.
 

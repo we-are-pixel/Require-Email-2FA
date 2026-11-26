@@ -1,6 +1,6 @@
 <?php
 /**
- * The part of the Two Factor plugin API this plugin calls.
+ * Two Factor stubs for PHPStan.
  */
 
 class Two_Factor_Core {

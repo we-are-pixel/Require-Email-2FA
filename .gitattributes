@@ -1,4 +1,4 @@
-# Keep GitHub's source archives to the installable plugin.
+# Leave dev files out of GitHub's source zips.
 /.github export-ignore
 /bin export-ignore
 /tests export-ignore

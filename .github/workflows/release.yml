@@ -1,7 +1,7 @@
 name: Release
 
-# Merging to main with a new version in force-email-two-factor.php publishes a GitHub
-# release. Sites (and MainWP) then show the update; nothing installs on its own.
+# Merging a new version into main publishes a GitHub release once a reviewer approves it.
+# Sites then offer the update, and install it if auto-updates are on.
 
 on:
   push:
@@ -32,7 +32,7 @@ jobs:
             exit 1
           fi
           echo "version=$version" >> "$GITHUB_OUTPUT"
-          # Exit code 2 means "no such tag"; anything else is a lookup error, not a new version.
+          # Exit code 2: the tag doesn't exist yet. Any other failure is an error.
           status=0
           git ls-remote --exit-code --tags origin "refs/tags/v$version" >/dev/null || status=$?
           case "$status" in
@@ -75,12 +75,11 @@ jobs:
             echo "::error::The zip must contain only the plugin, inside Require-Email-2FA-main/."
             exit 1
           fi
-      # Signed proof that this zip was built here, from this commit: gh attestation verify.
+      # Lets anyone check the zip was built here: gh attestation verify.
       - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
           subject-path: ${{ env.ZIP }}
-      # Draft first, so sites never see a release without its zip. The deploy key pushes
-      # the tag because the Actions token may not create tags.
+      # Draft first, so sites never see a release without its zip. Only the deploy key may push tags.
       - run: |
           gh release create "$TAG" "$ZIP" --draft --target "$GITHUB_SHA" --title "$TAG" --generate-notes
           git tag "$TAG" "$GITHUB_SHA"

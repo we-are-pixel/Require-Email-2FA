@@ -1,9 +1,13 @@
 <?php
 /**
- * Test fixture (mu-plugin): capture mail and allow Application Passwords over plain HTTP.
+ * Test site mu-plugin: saves sent mail, allows Application Passwords without HTTPS and can fake $wp_version.
  *
  * @package Force_2FA
  */
+
+if ( defined( 'FORCE_2FA_TESTS_WP_VERSION' ) ) {
+	$GLOBALS['wp_version'] = FORCE_2FA_TESTS_WP_VERSION;
+}
 
 add_filter(
 	'pre_wp_mail',

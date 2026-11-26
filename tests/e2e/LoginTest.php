@@ -40,6 +40,35 @@ final class LoginTest extends E2ETestCase {
 	}
 
 	/**
+	 * The Dummy method can't skip the code, on local copies either.
+	 *
+	 * @param string $environment WP_ENVIRONMENT_TYPE.
+	 */
+	#[\PHPUnit\Framework\Attributes\TestWith( array( 'production' ) )]
+	#[\PHPUnit\Framework\Attributes\TestWith( array( 'local' ) )]
+	public function test_dummy_method_cannot_skip_the_code( string $environment ): void {
+		$this->assertSame( '1', self::wp( 'eval', 'echo (int) isset( Two_Factor_Core::get_providers()["Two_Factor_Dummy"] );' ), 'The test site must offer Dummy (WP_DEBUG).' );
+		self::define_constant( 'WP_ENVIRONMENT_TYPE', "'$environment'" );
+		self::wp( 'eval', '$id = get_user_by( "login", "sub" )->ID; update_user_meta( $id, Two_Factor_Totp::SECRET_META_KEY, Two_Factor_Totp::generate_key() ); update_user_meta( $id, "_two_factor_enabled_providers", array( "Two_Factor_Totp", "Two_Factor_Dummy" ) );' );
+
+		$jar                = $this->jar();
+		$fields             = $this->two_factor_form( $this->log_in( $jar, 'sub', 'pass-sub' )['body'] );
+		$fields['provider'] = 'Two_Factor_Dummy';
+		$this->request( $jar, '/wp-login.php?action=validate_2fa', $fields );
+
+		$this->assertFalse( $this->logged_in( $jar ) );
+	}
+
+	/**
+	 * Hiding the WordPress version doesn't turn two-factor off.
+	 */
+	public function test_hidden_wordpress_version_keeps_codes_on(): void {
+		self::define_constant( 'FORCE_2FA_TESTS_WP_VERSION', "''" );
+
+		$this->assertStringContainsString( 'two-factor-email-code', $this->log_in( $this->jar(), 'sub', 'pass-sub' )['body'] );
+	}
+
+	/**
 	 * An authenticator-app user (1Password) is asked for the app code first.
 	 */
 	public function test_authenticator_app_is_asked_first(): void {
@@ -140,7 +169,7 @@ final class LoginTest extends E2ETestCase {
 	}
 
 	/**
-	 * "local" only counts on a local address, so a copied setting can't switch 2FA off on a live site.
+	 * "local" counts only on a local address.
 	 */
 	public function test_local_setting_on_a_live_address_is_ignored(): void {
 		self::define_constant( 'WP_ENVIRONMENT_TYPE', "'local'" );

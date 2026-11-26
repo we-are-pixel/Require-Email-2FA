@@ -8,7 +8,7 @@
 namespace Force_2FA\Tests\E2E;
 
 /**
- * The shop's own login form must not skip two-factor, for admins either.
+ * The My Account login form asks for the code too.
  */
 final class WooCommerceTest extends E2ETestCase {
 
@@ -26,7 +26,6 @@ final class WooCommerceTest extends E2ETestCase {
 		try {
 			self::wp( 'plugin', 'install', 'woocommerce', '--activate' );
 		} catch ( \RuntimeException $e ) {
-			// Current WooCommerce needs newer WordPress and PHP than the oldest sites in the CI matrix.
 			if ( ! str_contains( $e->getMessage(), 'does not work with your version' ) ) {
 				throw $e;
 			}
@@ -34,7 +33,6 @@ final class WooCommerceTest extends E2ETestCase {
 			self::markTestSkipped( 'Current WooCommerce does not support this WordPress or PHP version.' );
 		}
 
-		// Otherwise the next admin page redirects to WooCommerce's setup wizard.
 		self::wp( 'transient', 'delete', '_wc_activation_redirect' );
 		self::wp( 'user', 'create', 'shopper', 'shopper@example.test', '--role=customer', '--user_pass=pass-shopper' );
 		self::wp( 'user', 'create', 'manager', 'manager@example.test', '--role=shop_manager', '--user_pass=pass-manager' );

@@ -8,7 +8,7 @@
 defined( 'ABSPATH' ) || exit;
 
 /**
- * Adds the Email provider to every in-scope user, keeps their own method primary and keeps Email switched on.
+ * Decides which two-factor methods each user is asked for.
  */
 final class Force_2FA_Providers {
 
@@ -18,14 +18,19 @@ final class Force_2FA_Providers {
 	const EMAIL = 'Two_Factor_Email';
 
 	/**
+	 * Two Factor's Dummy provider (WP_DEBUG only), which always passes.
+	 */
+	const DUMMY = 'Two_Factor_Dummy';
+
+	/**
 	 * Two Factor's option listing the providers allowed on the site (Settings → Two-Factor, 0.16+).
 	 */
 	const SITE_PROVIDERS_OPTION = 'two_factor_enabled_providers';
 
 	/**
-	 * Providers that are not a method the user set up themselves (Dummy always passes).
+	 * Providers that are not a method the user set up themselves.
 	 */
-	const NOT_OWN_METHODS = array( self::EMAIL, 'Two_Factor_Backup_Codes', 'Two_Factor_Dummy' );
+	const NOT_OWN_METHODS = array( self::EMAIL, 'Two_Factor_Backup_Codes', self::DUMMY );
 
 	/**
 	 * Decides who must use two-factor.
@@ -48,7 +53,7 @@ final class Force_2FA_Providers {
 	}
 
 	/**
-	 * Append Email to the user's providers, or drop it on local copies; never remove anything else.
+	 * Users who must use two-factor always get Email and never Dummy. Local copies get neither.
 	 *
 	 * @param string[] $providers Enabled provider keys.
 	 * @param int      $user_id   User ID.
@@ -57,9 +62,8 @@ final class Force_2FA_Providers {
 	public function filter_enabled( $providers, $user_id ): array {
 		$providers = is_array( $providers ) ? $providers : array();
 
-		// Mail rarely works locally, and Two Factor stores Email once users save their settings.
 		if ( $this->policy->is_local() ) {
-			return array_values( array_diff( $providers, array( self::EMAIL ) ) );
+			return array_values( array_diff( $providers, array( self::EMAIL, self::DUMMY ) ) );
 		}
 
 		$user = get_userdata( (int) $user_id );
@@ -67,6 +71,8 @@ final class Force_2FA_Providers {
 		if ( ! $user || ! Force_2FA::two_factor_ready() || $this->policy->is_exempt( $user ) ) {
 			return $providers;
 		}
+
+		$providers = array_values( array_diff( $providers, array( self::DUMMY ) ) );
 
 		if ( ! in_array( self::EMAIL, $providers, true ) ) {
 			$providers[] = self::EMAIL;
@@ -76,7 +82,7 @@ final class Force_2FA_Providers {
 	}
 
 	/**
-	 * Keep the user's own method primary; use Email only when they have none.
+	 * Ask for the user's own method first, and for Email only when they have none (never on local copies).
 	 *
 	 * @param string $provider Provider key Two Factor picked.
 	 * @param int    $user_id  User ID.
@@ -89,7 +95,6 @@ final class Force_2FA_Providers {
 			return $provider;
 		}
 
-		// Locally no own method means no prompt; this also stops Two Factor < 0.17 restoring Email.
 		if ( $this->policy->is_local() ) {
 			return $this->first_own_method( $user ) ?? '';
 		}
@@ -102,7 +107,7 @@ final class Force_2FA_Providers {
 	}
 
 	/**
-	 * Keep Email in the site's allowed providers, so unchecking it in Settings → Two-Factor can't switch codes off.
+	 * Keep Email allowed even when it is unticked in Settings → Two-Factor.
 	 *
 	 * @param mixed $providers Saved provider keys.
 	 * @return mixed

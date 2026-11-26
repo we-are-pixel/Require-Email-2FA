@@ -14,7 +14,7 @@ REPO="$(cd "$(dirname "$0")/../.." && pwd)"
 ROOT="${FORCE_2FA_TESTS_ROOT:-${TMPDIR:-/tmp}/require-email-2fa}"
 SITE="$ROOT/$MODE"
 
-# Pinned, checksum-verified tools that run as code here.
+# Pinned versions, checked against their checksums.
 WP_CLI_VERSION="2.12.0"
 WP_CLI_SHA512="be928f6b8ca1e8dfb9d2f4b75a13aa4aee0896f8a9a0a1c45cd5d2c98605e6172e6d014dda2e27f88c98befc16c040cbb2bd1bfa121510ea5cdf5f6a30fe8832"
 SQLITE_VERSION="2.2.23"
@@ -59,7 +59,7 @@ else
 	wp core install --url="$URL" --title=Test --admin_user=admin --admin_password=password --admin_email=admin@example.test --skip-email
 fi
 
-# WP-CLI guesses the address from the folder layout and can append the folder name; pin it.
+# WP-CLI can guess the site address wrong, so set it.
 wp option update home "$URL"
 wp option update siteurl "$URL"
 
@@ -72,7 +72,7 @@ wp plugin activate two-factor $NETWORK
 mkdir -p "$SITE/wp-content/mu-plugins"
 cp "$REPO/tests/fixtures/test-site.php" "$SITE/wp-content/mu-plugins/"
 
-# The plugin under test: a release-like copy of the working tree, or another source (old releases).
+# This plugin, built like a release, or the given folder (an old release).
 TARGET="$SITE/wp-content/plugins/Require-Email-2FA-main"
 if [ -n "$SOURCE" ]; then
 	cp -R "$SOURCE" "$TARGET"

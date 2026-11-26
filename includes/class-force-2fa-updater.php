@@ -35,7 +35,6 @@ final class Force_2FA_Updater {
 	public function init(): void {
 		$dir = dirname( FORCE_2FA_FILE );
 
-		// A git checkout is updated with git, never replaced by a release zip.
 		if ( file_exists( $dir . '/.git' ) ) {
 			return;
 		}
@@ -53,7 +52,6 @@ final class Force_2FA_Updater {
 
 		$library = $dir . '/vendor/yahnis-elsts/plugin-update-checker/plugin-update-checker.php';
 
-		// A half-finished upload must not take the site down.
 		if ( ! is_readable( $library ) ) {
 			return;
 		}
@@ -64,7 +62,6 @@ final class Force_2FA_Updater {
 		$checker = \YahnisElsts\PluginUpdateChecker\v5\PucFactory::buildUpdateChecker( $headers['uri'], FORCE_2FA_FILE, basename( $dir ) );
 		$api     = $checker->getVcsApi();
 
-		// getVcsApi() is typed as the base Api; enableReleaseAssets() lives on the GitHub/GitLab APIs.
 		if ( method_exists( $api, 'enableReleaseAssets' ) ) {
 			$api->enableReleaseAssets( '/^' . preg_quote( self::ASSET, '/' ) . '$/', $api::REQUIRE_RELEASE_ASSETS );
 		}

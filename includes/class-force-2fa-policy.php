@@ -23,7 +23,7 @@ final class Force_2FA_Policy {
 	const LOCAL_HOSTS = array( 'localhost', '127.0.0.1' );
 
 	/**
-	 * Exemptions computed in this request, by user ID and then site ID.
+	 * Exemptions already worked out, by user ID and site ID.
 	 *
 	 * @var bool[][]
 	 */
@@ -58,7 +58,6 @@ final class Force_2FA_Policy {
 	public function is_exempt( WP_User $user ): bool {
 		$site = get_current_blog_id();
 
-		// Per site, because the scope and role filters may differ after switch_to_blog().
 		if ( ! isset( $this->exempt[ $user->ID ][ $site ] ) ) {
 			$this->exempt[ $user->ID ][ $site ] = $this->compute_exempt( $user );
 		}
@@ -73,7 +72,7 @@ final class Force_2FA_Policy {
 	}
 
 	/**
-	 * Drop a cached exemption when WordPress refreshes the user (role changes).
+	 * Forget the user's cached exemption, e.g. after a role change.
 	 *
 	 * @param int $user_id User ID.
 	 */
@@ -98,12 +97,11 @@ final class Force_2FA_Policy {
 	 * @param string $scope One of the scopes() keys.
 	 */
 	public function save_scope( string $scope ): void {
-		// Anything unexpected falls back to the strictest choice: all users.
 		update_site_option( self::OPTION, array_key_exists( $scope, self::scopes() ) ? $scope : '' );
 	}
 
 	/**
-	 * Whether this is a local copy, where only authenticator apps are asked for.
+	 * Whether this is a local copy: environment "local" on a local address.
 	 *
 	 * @return bool
 	 */
@@ -112,14 +110,13 @@ final class Force_2FA_Policy {
 			return false;
 		}
 
-		// A "local" setting carried over to a live site must not switch 2FA off there.
 		$host = (string) wp_parse_url( home_url(), PHP_URL_HOST );
 
 		return in_array( $host, self::LOCAL_HOSTS, true ) || 1 === preg_match( '/\.(local|test|localhost)$/', $host );
 	}
 
 	/**
-	 * Work out the exemption before filters.
+	 * Whether the user is exempt, before the force_2fa_user_is_exempt filter.
 	 *
 	 * @param WP_User $user User to check.
 	 * @return bool
@@ -135,7 +132,7 @@ final class Force_2FA_Policy {
 	}
 
 	/**
-	 * Capability a user needs to be required to use two-factor; '' means every user.
+	 * Users with this capability must use two-factor; '' means every user.
 	 *
 	 * @return string
 	 */
@@ -153,7 +150,7 @@ final class Force_2FA_Policy {
 	}
 
 	/**
-	 * Whether every role the user holds is excluded; one other role keeps them in scope.
+	 * Whether all of the user's roles are excluded (never true for a super admin).
 	 *
 	 * @param WP_User $user User to check.
 	 * @return bool
@@ -165,7 +162,6 @@ final class Force_2FA_Policy {
 			return false;
 		}
 
-		// A super admin's powers don't come from a role, so excluding their roles must not exempt them.
 		if ( is_multisite() && is_super_admin( $user->ID ) ) {
 			return false;
 		}
@@ -176,10 +172,7 @@ final class Force_2FA_Policy {
 	}
 
 	/**
-	 * Whether the user holds the capability anywhere in the network.
-	 *
-	 * Logins are network-wide, so a per-site check would let an admin of one site
-	 * skip two-factor by logging in through another.
+	 * Whether the user has the capability on any site in the network.
 	 *
 	 * @param WP_User $user       User to check.
 	 * @param string  $capability Capability name.
@@ -253,7 +246,6 @@ final class Force_2FA_Policy {
 		try {
 			return (bool) call_user_func( array( $controller, 'shared' ) )->has_2fa_active( $user );
 		} catch ( Throwable $e ) {
-			// A Wordfence failure must keep the email floor, never remove it.
 			return false;
 		}
 	}

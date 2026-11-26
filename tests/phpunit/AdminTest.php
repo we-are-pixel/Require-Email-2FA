@@ -68,7 +68,6 @@ final class AdminTest extends TestCase {
 		$_POST['force_2fa_scope'] = $scope;
 		$_REQUEST['_wpnonce']     = $valid_nonce ? wp_create_nonce( Force_2FA_Admin::SCOPE_ACTION ) : 'forged';
 
-		// wp_die() and the final redirect would end the test run, so turn both into exceptions.
 		$this->filter_value(
 			'wp_die_handler',
 			function () {

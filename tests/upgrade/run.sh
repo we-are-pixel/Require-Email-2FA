@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 #
-# Update real old releases, installed the way they are on the live sites
-# (Require-Email-2FA-main/, single site and network-active), to this version:
-# through the updater (MainWP "Update") and by overwrite upload (MainWP "Upload").
-# Then prove this version can update itself, and only from a proper release.
+# Upgrade tests on a single site and a multisite, installed like the live sites:
+# - old releases update to this build through the updater and by upload;
+# - this build updates itself, but not to a release without its zip;
+# - rolling back by upload works, and a leftover 1.x copy stays idle.
 #
-# Usage: tests/upgrade/run.sh   (FROM_VERSIONS="v1.11.0" for WordPress 6.7: 1.12+ need 6.8)
+# Usage: tests/upgrade/run.sh (on WordPress 6.7 set FROM_VERSIONS=v1.11.0: 1.12+ need 6.8)
 
 set -euo pipefail
 
@@ -49,8 +49,7 @@ for mode in single multisite; do
 	check_updates() { wp eval "add_filter( 'puc_check_now-$PLUGIN', '__return_true' ); do_action( 'puc_cron_check_updates-$PLUGIN' );"; }
 	site="$ROOT/$mode"
 	network=$([ "$mode" = multisite ] && echo 1 || echo 0)
-	# What must hold after any update or rollback: same folder, nothing new next to it,
-	# still active, saved scope kept, admins still asked for a code.
+	# Must stay the same after every update and rollback.
 	kept=("active=1 " "network=$network " "scope='manage_options'" "admin=Two_Factor_Email " "folders=akismet,$PLUGIN,sqlite-database-integration,two-factor")
 
 	for from in $FROM; do

@@ -1,4 +1,4 @@
-# Composer dev tools are not committed; the bundled updater is (it ships in the zip).
+# From vendor only the updater is committed: it ships in the plugin zip.
 /vendor/*
 !/vendor/yahnis-elsts/
 /.phpunit.cache/

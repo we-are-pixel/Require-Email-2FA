@@ -25,24 +25,22 @@ final class Force_2FA_XMLRPC {
 	public function __construct() {
 		add_action( 'application_password_did_authenticate', array( $this, 'remember_app_password_user' ) );
 		add_filter( 'two_factor_user_api_login_enable', array( $this, 'api_login_enabled' ), 10, 2 );
-		// Last, so no later authenticate callback can turn a refusal back into a login.
 		add_filter( 'authenticate', array( $this, 'restrict_xmlrpc_login' ), PHP_INT_MAX );
 	}
 
 	/**
-	 * Remember who used an Application Password, so the exception is tied to that account.
+	 * Remember who logged in with an Application Password.
 	 *
 	 * @param WP_User $user User WordPress authenticated.
 	 */
 	public function remember_app_password_user( $user ): void {
-		// Untyped on purpose: a wrong type from another plugin must not fatal the login.
 		$this->app_password_user_id = $user instanceof WP_User ? $user->ID : 0;
 	}
 
 	/**
-	 * Two Factor's API-login switch for users who use two-factor.
+	 * Two Factor's API login check: only allowlisted Application Password logins pass.
 	 *
-	 * @param bool $enabled Two Factor's default, replaced by our rule.
+	 * @param bool $enabled Two Factor's default (ignored).
 	 * @param int  $user_id User ID.
 	 * @return bool
 	 */
@@ -53,7 +51,7 @@ final class Force_2FA_XMLRPC {
 	}
 
 	/**
-	 * Refuse every other XML-RPC login, whatever the two-factor scope and even while Two Factor is inactive.
+	 * Refuse all other XML-RPC logins, for every user, even when Two Factor is off.
 	 *
 	 * @param WP_User|WP_Error|null $user Result of earlier authentication.
 	 * @return WP_User|WP_Error|null
@@ -69,7 +67,7 @@ final class Force_2FA_XMLRPC {
 	}
 
 	/**
-	 * Whether the user is allowlisted and logged in with an Application Password just now.
+	 * Whether the user is allowlisted and just used an Application Password.
 	 *
 	 * @param WP_User $user User.
 	 * @return bool

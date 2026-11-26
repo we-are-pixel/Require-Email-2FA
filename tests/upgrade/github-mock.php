@@ -1,8 +1,6 @@
 <?php
 /**
- * Test fixture (mu-plugin): answer Plugin Update Checker's GitHub calls from a local release.
- *
- * The release is described by test-release.json in the site root:
+ * Fake GitHub for the upgrade tests (mu-plugin), serving the release in test-release.json:
  * {"version": "2.0.0", "dir": "<unzipped plugin>", "zip": "<zip>", "asset": true}
  *
  * @package Force_2FA
@@ -24,7 +22,6 @@ add_filter(
 			);
 		};
 
-		// Keep the tests offline: WordPress.org reports "no updates".
 		if ( false !== strpos( $url, 'api.wordpress.org' ) ) {
 			return $respond( '{"plugins":[],"themes":[],"translations":[],"no_update":[]}' );
 		}
@@ -62,7 +59,6 @@ add_filter(
 			);
 		}
 
-		// Like GitHub, every release also has a tag (old updaters fall back to it).
 		if ( 'tags' === $path ) {
 			return $respond(
 				wp_json_encode(

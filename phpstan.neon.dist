@@ -7,7 +7,7 @@ parameters:
 		- force-email-two-factor.php
 		- uninstall.php
 		- includes
-	# WordPress filters can return anything, so docblock types are not guaranteed at runtime.
+	# Filters can return anything, whatever the docblock says.
 	treatPhpDocTypesAsCertain: false
 	scanDirectories:
 		- vendor/yahnis-elsts

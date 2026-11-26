@@ -29,6 +29,6 @@ defined( 'ABSPATH' ) || exit;
 		</p>
 		<input type="hidden" name="action" value="<?php echo esc_attr( Force_2FA_Admin::SCOPE_ACTION ); ?>">
 		<?php wp_nonce_field( Force_2FA_Admin::SCOPE_ACTION ); ?>
-		<?php submit_button( __( 'Save', 'force-email-two-factor' ), 'primary', 'submit', false ); ?>
+		<?php submit_button( __( 'Save', 'force-email-two-factor' ), 'primary', 'force_2fa_scope_submit', false ); ?>
 	</form>
 </div>

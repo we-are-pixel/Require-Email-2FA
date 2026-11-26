@@ -68,7 +68,7 @@ jobs:
       - run: composer test:e2e
       - run: composer test:upgrade
 
-  # The one check the main branch rule requires, so changing the matrix never breaks the rule.
+  # The main branch rule requires only this check, so the matrix can change freely.
   passed:
     name: CI passed
     # Always runs: a skipped required check would count as passed.

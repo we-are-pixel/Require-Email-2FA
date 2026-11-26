@@ -7,7 +7,6 @@
 
 defined( 'WP_UNINSTALL_PLUGIN' ) || exit;
 
-// Plugin Update Checker names its option and cron event after the plugin folder.
 $force_2fa_slug = basename( __DIR__ );
 
 delete_site_option( 'force_2fa_enforced_capability' );
