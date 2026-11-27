@@ -84,7 +84,7 @@ final class AdminTest extends E2ETestCase {
 	 * Admins are told when the kill switch is on.
 	 */
 	public function test_admin_is_told_when_kill_switch_is_on(): void {
-		self::define_constant( 'FORCE_2FA_DISABLE', 'true' );
+		self::define_constant( 'FORCE_2FA_DISABLE', true );
 
 		$this->assertStringContainsString( 'turned off by FORCE_2FA_DISABLE', $this->dashboard() );
 	}
@@ -102,7 +102,7 @@ final class AdminTest extends E2ETestCase {
 	 * Admins are told that a local copy has no email codes.
 	 */
 	public function test_admin_is_told_on_a_local_copy(): void {
-		self::define_constant( 'WP_ENVIRONMENT_TYPE', "'local'" );
+		self::define_constant( 'WP_ENVIRONMENT_TYPE', 'local' );
 
 		$this->assertStringContainsString( 'Two-factor codes are off on this local copy', $this->dashboard() );
 	}

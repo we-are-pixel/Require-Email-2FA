@@ -12,7 +12,15 @@ namespace Force_2FA\Tests\E2E;
  */
 abstract class E2ETestCase extends \PHPUnit\Framework\TestCase {
 
+	/**
+	 * Address of the test site.
+	 */
 	const BASE = 'http://127.0.0.1:8888';
+
+	/**
+	 * Secret of the authenticator app that test users set up.
+	 */
+	const APP_SECRET = 'JBSWY3DPEHPK3PXP';
 
 	/**
 	 * Application Passwords created for the service accounts, by login.
@@ -29,7 +37,8 @@ abstract class E2ETestCase extends \PHPUnit\Framework\TestCase {
 		self::wp( 'user', 'create', 'totp', 'totp@example.test', '--role=subscriber', '--user_pass=pass-totp' );
 		self::wp( 'user', 'create', 'svc', 'svc@example.test', '--role=editor', '--user_pass=pass-svc' );
 		self::wp( 'user', 'create', 'other', 'other@example.test', '--role=editor', '--user_pass=pass-other' );
-		self::wp( 'eval', '$id = get_user_by( "login", "totp" )->ID; update_user_meta( $id, Two_Factor_Totp::SECRET_META_KEY, Two_Factor_Totp::generate_key() ); Two_Factor_Core::enable_provider_for_user( $id, "Two_Factor_Totp" );' );
+		self::give_authenticator_app( 'totp' );
+		self::set_methods( 'totp', array( 'Two_Factor_Totp' ) );
 
 		foreach ( array( 'svc', 'other' ) as $login ) {
 			self::$app_passwords[ $login ] = self::wp( 'user', 'application-password', 'create', $login, 'e2e', '--porcelain' );
@@ -72,10 +81,45 @@ abstract class E2ETestCase extends \PHPUnit\Framework\TestCase {
 	 * Set a wp-config constant for the next requests.
 	 *
 	 * @param string $name  Constant.
-	 * @param string $value PHP expression.
+	 * @param mixed  $value Value.
 	 */
-	protected static function define_constant( string $name, string $value ): void {
-		file_put_contents( self::config_file(), "define( '$name', $value );\n", FILE_APPEND );
+	protected static function define_constant( string $name, $value ): void {
+		file_put_contents( self::config_file(), "define( '$name', " . var_export( $value, true ) . " );\n", FILE_APPEND );
+	}
+
+	/**
+	 * Save an authenticator app secret for the user. Switch the method on with set_methods().
+	 *
+	 * @param string $login Login.
+	 */
+	protected static function give_authenticator_app( string $login ): void {
+		self::wp( 'user', 'meta', 'update', $login, '_two_factor_totp_key', self::APP_SECRET );
+	}
+
+	/**
+	 * Create backup codes for the user. Switch the method on with set_methods().
+	 *
+	 * @param string $login Login.
+	 */
+	protected static function give_backup_codes( string $login ): void {
+		self::wp( 'eval', sprintf( 'Two_Factor_Backup_Codes::get_instance()->generate_codes( get_user_by( "login", "%s" ) );', $login ) );
+	}
+
+	/**
+	 * Switch on exactly these two-factor methods for the user, as if they saved their profile.
+	 *
+	 * @param string   $login   Login.
+	 * @param string[] $methods Two Factor provider classes.
+	 */
+	protected static function set_methods( string $login, array $methods ): void {
+		self::wp( 'user', 'meta', 'update', $login, '_two_factor_enabled_providers', json_encode( $methods ), '--format=json' );
+	}
+
+	/**
+	 * The code the authenticator app shows right now.
+	 */
+	protected static function authenticator_code(): string {
+		return self::wp( 'eval', sprintf( 'echo Two_Factor_Totp::calc_totp( "%s" );', self::APP_SECRET ) );
 	}
 
 	/**

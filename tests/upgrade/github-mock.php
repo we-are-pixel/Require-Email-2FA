@@ -31,8 +31,9 @@ add_filter(
 		if ( ! $release || ! preg_match( '#^https://(?:api\.)?github\.com/(?:repos/)?we-are-pixel/Require-Email-2FA/([^?]*)#', $url, $match ) ) {
 			return $result;
 		}
-		$tag     = 'v' . $release['version'];
-		$path    = $match[1];
+
+		$tag  = 'v' . $release['version'];
+		$path = $match[1];
 
 		if ( 'releases/latest' === $path ) {
 			$asset = array(

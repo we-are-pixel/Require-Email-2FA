@@ -17,7 +17,7 @@ final class XmlrpcTest extends E2ETestCase {
 	 */
 	protected function setUp(): void {
 		parent::setUp();
-		self::define_constant( 'FORCE_2FA_API_LOGIN_ALLOWLIST', "array( 'svc' )" );
+		self::define_constant( 'FORCE_2FA_API_LOGIN_ALLOWLIST', array( 'svc' ) );
 	}
 
 	/**
