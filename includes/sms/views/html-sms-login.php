@@ -23,9 +23,9 @@ defined( 'ABSPATH' ) || exit;
 </p>
 <p>
 	<label for="authcode"><?php esc_html_e( 'Verification Code:', 'force-email-two-factor' ); ?></label>
-	<input type="text" inputmode="numeric" name="<?php echo esc_attr( Force_2FA_Sms::CODE_FIELD ); ?>" id="authcode" class="input authcode" value="" size="20" pattern="[0-9 ]*" autocomplete="one-time-code">
+	<input type="text" inputmode="numeric" name="<?php echo esc_attr( Force_2FA_Sms_Provider::CODE_FIELD ); ?>" id="authcode" class="input authcode" value="" size="20" pattern="[0-9 ]*" autocomplete="one-time-code">
 </p>
 <?php submit_button( __( 'Verify', 'force-email-two-factor' ) ); ?>
 <p class="two-factor-email-resend">
-	<input type="submit" class="button" name="<?php echo esc_attr( Force_2FA_Sms::RESEND_FIELD ); ?>" value="<?php esc_attr_e( 'Resend Code', 'force-email-two-factor' ); ?>">
+	<input type="submit" class="button" name="<?php echo esc_attr( Force_2FA_Sms_Provider::RESEND_FIELD ); ?>" value="<?php esc_attr_e( 'Resend Code', 'force-email-two-factor' ); ?>">
 </p>

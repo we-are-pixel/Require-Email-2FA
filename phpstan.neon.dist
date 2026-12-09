@@ -15,4 +15,3 @@ parameters:
 		- tests/phpstan/bootstrap.php
 	scanFiles:
 		- tests/phpstan/two-factor.php
-		- tests/phpstan/webauthn.php

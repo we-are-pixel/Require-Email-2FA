@@ -1,6 +1,6 @@
 <?php
 /**
- * Two Factor stubs for PHPStan.
+ * Empty copies of the Two Factor code the plugin calls, so PHPStan knows the types. Only PHPStan reads this file.
  */
 
 class Two_Factor_Core {
@@ -16,16 +16,10 @@ class Two_Factor_Core {
 	public static function get_available_providers_for_user( $user = null ) {}
 
 	/**
-	 * @param WP_User $user
-	 * @return void
+	 * @param string $context
+	 * @return bool
 	 */
-	public static function user_two_factor_options( $user ) {}
-
-	/**
-	 * @param int $user_id
-	 * @return void
-	 */
-	public static function user_two_factor_options_update( $user_id ) {}
+	public static function current_user_can_update_two_factor_options( $context = 'display' ) {}
 }
 
 abstract class Two_Factor_Provider {

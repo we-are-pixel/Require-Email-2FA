@@ -33,16 +33,6 @@ final class Force_2FA_Providers {
 	const NOT_OWN_METHODS = array( self::EMAIL, 'Two_Factor_Backup_Codes', self::DUMMY );
 
 	/**
-	 * Text message provider key.
-	 */
-	const SMS = 'Force_2FA_Sms';
-
-	/**
-	 * Settings in wp-config.php that turn on text message codes.
-	 */
-	const SMS_SETTINGS = array( 'FORCE_2FA_TWILIO_ACCOUNT_SID', 'FORCE_2FA_TWILIO_AUTH_TOKEN', 'FORCE_2FA_TWILIO_SERVICE_SID', 'FORCE_2FA_PHONE_META' );
-
-	/**
 	 * Decides who must use two-factor.
 	 *
 	 * @var Force_2FA_Policy
@@ -60,7 +50,6 @@ final class Force_2FA_Providers {
 		add_filter( 'two_factor_enabled_providers_for_user', array( $this, 'filter_enabled' ), 10, 2 );
 		add_filter( 'two_factor_primary_provider_for_user', array( $this, 'choose_primary' ), 10, 2 );
 		add_filter( 'option_' . self::SITE_PROVIDERS_OPTION, array( $this, 'keep_email_enabled' ) );
-		add_filter( 'two_factor_providers', array( $this, 'add_sms' ) );
 	}
 
 	/**
@@ -126,26 +115,6 @@ final class Force_2FA_Providers {
 	public function keep_email_enabled( $providers ) {
 		if ( is_array( $providers ) && ! in_array( self::EMAIL, $providers, true ) ) {
 			$providers[] = self::EMAIL;
-		}
-
-		return $providers;
-	}
-
-	/**
-	 * Offer text message codes once all the Twilio settings and the phone field are in wp-config.php.
-	 *
-	 * @param mixed $providers Provider classes mapped to their files.
-	 * @return mixed
-	 */
-	public function add_sms( $providers ) {
-		foreach ( self::SMS_SETTINGS as $setting ) {
-			if ( ! defined( $setting ) ) {
-				return $providers;
-			}
-		}
-
-		if ( is_array( $providers ) ) {
-			$providers[ self::SMS ] = __DIR__ . '/class-force-2fa-sms.php';
 		}
 
 		return $providers;

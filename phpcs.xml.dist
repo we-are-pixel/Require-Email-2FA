@@ -23,6 +23,6 @@
 			</property>
 		</properties>
 		<!-- View variables are local: views are included inside a method. -->
-		<exclude-pattern>*/includes/views/*</exclude-pattern>
+		<exclude-pattern>*/views/*</exclude-pattern>
 	</rule>
 </ruleset>

@@ -1,6 +1,6 @@
 <?php
 /**
- * Text message codes through Twilio Verify.
+ * The Text Message method in Two Factor.
  *
  * @package Force_2FA
  */
@@ -8,9 +8,9 @@
 defined( 'ABSPATH' ) || exit;
 
 /**
- * Texts login codes to the mobile number in the user's profile.
+ * Texts login codes to the mobile number the user entered in their Two-Factor settings.
  */
-final class Force_2FA_Sms extends Two_Factor_Provider {
+final class Force_2FA_Sms_Provider extends Two_Factor_Provider {
 
 	/**
 	 * Login form field for the code.
@@ -21,11 +21,6 @@ final class Force_2FA_Sms extends Two_Factor_Provider {
 	 * Login form button that texts a new code.
 	 */
 	const RESEND_FIELD = 'two-factor-sms-resend';
-
-	/**
-	 * Transient, per user ID, kept while a texted code still works.
-	 */
-	const SENT_TRANSIENT = 'force_2fa_sms_sent_';
 
 	/**
 	 * How long a texted code works, as in Twilio Verify.
@@ -70,20 +65,20 @@ final class Force_2FA_Sms extends Two_Factor_Provider {
 	 * @param WP_User $user User logging in.
 	 */
 	public function authentication_page( $user ): void {
-		$sent = (bool) get_transient( self::SENT_TRANSIENT . $user->ID );
+		$sent = (bool) get_transient( Force_2FA_Sms::SENT_TRANSIENT . $user->ID );
 
 		if ( ! $sent ) {
 			$sent = $this->send_code( $user );
 		}
 
-		$last_digits = substr( self::phone_number( $user ), -4 );
+		$last_digits = substr( Force_2FA_Sms::number( $user ), -4 );
 
 		require_once ABSPATH . 'wp-admin/includes/template.php';
 		include __DIR__ . '/views/html-sms-login.php';
 	}
 
 	/**
-	 * Text a new code when the user asks for one.
+	 * On "Resend Code", forget the sent code so the form that Two Factor shows next texts a new one.
 	 *
 	 * @param WP_User $user User logging in.
 	 * @return bool Whether to show the code form again instead of checking a code.
@@ -94,7 +89,7 @@ final class Force_2FA_Sms extends Two_Factor_Provider {
 			return false;
 		}
 
-		$this->send_code( $user );
+		delete_transient( Force_2FA_Sms::SENT_TRANSIENT . $user->ID );
 
 		return true;
 	}
@@ -115,7 +110,7 @@ final class Force_2FA_Sms extends Two_Factor_Provider {
 		$status = $this->twilio_status(
 			'VerificationCheck',
 			array(
-				'To'   => self::phone_number( $user ),
+				'To'   => Force_2FA_Sms::number( $user ),
 				'Code' => $code,
 			)
 		);
@@ -124,7 +119,7 @@ final class Force_2FA_Sms extends Two_Factor_Provider {
 			return false;
 		}
 
-		delete_transient( self::SENT_TRANSIENT . $user->ID );
+		delete_transient( Force_2FA_Sms::SENT_TRANSIENT . $user->ID );
 
 		return true;
 	}
@@ -136,47 +131,19 @@ final class Force_2FA_Sms extends Two_Factor_Provider {
 	 * @return bool
 	 */
 	public function is_available_for_user( $user ): bool {
-		return '' !== self::phone_number( $user );
+		return '' !== Force_2FA_Sms::number( $user );
 	}
 
 	/**
-	 * Say in the user's Two-Factor settings where the codes go.
+	 * The mobile number field in the user's Two-Factor settings.
 	 *
 	 * @param WP_User $user User being edited.
 	 */
 	public function user_options( WP_User $user ): void {
-		$number = self::phone_number( $user );
+		$saved  = (string) get_user_meta( $user->ID, Force_2FA_Sms::META, true );
+		$number = Force_2FA_Sms::number( $user );
 
-		if ( '' === $number ) {
-			$text = __( 'Add a mobile number to your profile to get codes by text message.', 'force-email-two-factor' );
-		} else {
-			/* translators: %s: last four digits of the mobile number */
-			$text = sprintf( __( 'Codes go to the mobile number ending in %s from your profile.', 'force-email-two-factor' ), substr( $number, -4 ) );
-		}
-
-		printf( '<p>%s</p>', esc_html( $text ) );
-	}
-
-	/**
-	 * The user's mobile number as +16045551234, or '' when it is missing or invalid. Numbers without a country code get +1.
-	 *
-	 * @param WP_User $user User.
-	 * @return string
-	 */
-	public static function phone_number( WP_User $user ): string {
-		$value  = get_user_meta( $user->ID, FORCE_2FA_PHONE_META, true );
-		$number = is_scalar( $value ) ? trim( (string) $value ) : '';
-		$digits = (string) preg_replace( '/\D/', '', $number );
-
-		if ( 0 === strpos( $number, '+' ) ) {
-			$number = '+' . $digits;
-		} elseif ( 10 === strlen( $digits ) ) {
-			$number = '+1' . $digits;
-		} elseif ( 11 === strlen( $digits ) && '1' === $digits[0] ) {
-			$number = '+' . $digits;
-		}
-
-		return preg_match( '/^\+[1-9]\d{1,14}$/', $number ) ? $number : '';
+		include __DIR__ . '/views/html-sms-options.php';
 	}
 
 	/**
@@ -189,7 +156,7 @@ final class Force_2FA_Sms extends Two_Factor_Provider {
 		$status = $this->twilio_status(
 			'Verifications',
 			array(
-				'To'      => self::phone_number( $user ),
+				'To'      => Force_2FA_Sms::number( $user ),
 				'Channel' => 'sms',
 			)
 		);
@@ -198,7 +165,7 @@ final class Force_2FA_Sms extends Two_Factor_Provider {
 			return false;
 		}
 
-		set_transient( self::SENT_TRANSIENT . $user->ID, 1, self::CODE_LIFETIME );
+		set_transient( Force_2FA_Sms::SENT_TRANSIENT . $user->ID, 1, self::CODE_LIFETIME );
 
 		return true;
 	}

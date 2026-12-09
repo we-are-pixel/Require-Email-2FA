@@ -47,13 +47,13 @@ final class Force_2FA {
 
 		new Force_2FA_Admin( $this->policy );
 		new Force_2FA_Updater();
-		new Force_2FA_Shortcode();
 
 		if ( self::is_disabled() ) {
 			return;
 		}
 
 		new Force_2FA_Providers( $this->policy );
+		new Force_2FA_Sms();
 		new Force_2FA_XMLRPC();
 	}
 

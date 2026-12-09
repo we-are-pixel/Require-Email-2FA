@@ -13,9 +13,9 @@ namespace Force_2FA\Tests;
 final class UninstallTest extends TestCase {
 
 	/**
-	 * Uninstall removes the scope choice and the updater's cache and cron event.
+	 * Uninstall removes the updater's cache and cron event, and keeps the scope choice for a reinstall.
 	 */
-	public function test_uninstall_removes_stored_data(): void {
+	public function test_uninstall_keeps_the_scope_and_removes_update_data(): void {
 		$slug = basename( dirname( FORCE_2FA_FILE ) );
 		$this->policy()->save_scope( 'manage_options' );
 		update_site_option( 'external_updates-' . $slug, 'cached' );
@@ -27,7 +27,7 @@ final class UninstallTest extends TestCase {
 
 		include dirname( FORCE_2FA_FILE ) . '/uninstall.php';
 
-		$this->assertNull( $this->policy()->scope() );
+		$this->assertSame( 'manage_options', $this->policy()->scope() );
 		$this->assertFalse( get_site_option( 'external_updates-' . $slug ) );
 		$this->assertFalse( wp_next_scheduled( 'puc_cron_check_updates-' . $slug ) );
 	}

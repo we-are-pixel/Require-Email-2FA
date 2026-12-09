@@ -1,6 +1,6 @@
 <?php
 /**
- * Delete the plugin's stored data.
+ * Delete the update checker's cache and cron event. The scope choice stays, so a reinstall keeps it.
  *
  * @package Force_2FA
  */
@@ -9,7 +9,6 @@ defined( 'WP_UNINSTALL_PLUGIN' ) || exit;
 
 $force_2fa_slug = basename( __DIR__ );
 
-delete_site_option( 'force_2fa_enforced_capability' );
 delete_site_option( 'external_updates-' . $force_2fa_slug );
 
 if ( ! is_multisite() ) {

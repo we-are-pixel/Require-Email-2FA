@@ -10,16 +10,15 @@ Makes two-factor login mandatory on our client sites. It runs on top of the free
 
 Updates come through MainWP like any other plugin.
 
-To let users change their two-factor settings without wp-admin, put `[force_2fa_settings]` on a page.
-
 ## Text message codes
 
-Optional, through Twilio Verify. Each code is billed to the client's Twilio account.
+Users can get their login code by text instead of email. The client's Twilio account pays for each text.
 
-1. In the client's Twilio account create a Verify service with SMS. Its name shows in the text.
-2. Add the Twilio settings and `FORCE_2FA_PHONE_META` to wp-config.php.
+1. In Twilio, create a Verify service with SMS. Its name shows in the text.
+2. Add the Twilio keys from the settings below to wp-config.php.
 3. If Settings → Two-Factor was ever saved, tick Text Message there.
-4. Users pick "Text Message" in their Two-Factor settings. Numbers without a country code get +1.
+
+Users then turn on Text Message and enter their mobile number in their Two-Factor settings.
 
 ## If something breaks
 
@@ -37,8 +36,7 @@ The 1.13.2 zip on GitHub has the wrong folder. Build the right one with `git arc
 - `FORCE_2FA_EXCLUDED_ROLES` lets some roles skip it.
 - `FORCE_2FA_API_LOGIN_ALLOWLIST` lets listed users log in over XML-RPC with an Application Password.
 - `FORCE_2FA_DISABLE_SELF_UPDATE` stops updates from GitHub.
-- `FORCE_2FA_TWILIO_ACCOUNT_SID`, `FORCE_2FA_TWILIO_AUTH_TOKEN` and `FORCE_2FA_TWILIO_SERVICE_SID` turn on text message codes.
-- `FORCE_2FA_PHONE_META` names the user meta field with the mobile number, like `billing_phone` on shops.
+- `FORCE_2FA_TWILIO_ACCOUNT_SID`, `FORCE_2FA_TWILIO_AUTH_TOKEN` and `FORCE_2FA_TWILIO_SERVICE_SID` turn on texts.
 
 Filters: `force_2fa_enforced_capability`, `force_2fa_excluded_roles`, `force_2fa_api_login_allowlist`, `force_2fa_self_update_enabled`, `force_2fa_user_is_exempt`.
 

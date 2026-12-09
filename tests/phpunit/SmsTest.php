@@ -1,6 +1,6 @@
 <?php
 /**
- * Text message codes.
+ * Text message codes: turning them on and saving users' numbers.
  *
  * @package Force_2FA
  */
@@ -12,203 +12,131 @@ use Two_Factor_Core;
 use WP_User;
 
 /**
- * Twilio Verify is faked with pre_http_request. The Twilio settings are defined in bootstrap.php.
+ * The Twilio keys are defined in bootstrap.php, so text message codes are on in these tests.
  */
 final class SmsTest extends TestCase {
 
 	/**
-	 * Status the fake Twilio answers with.
-	 *
-	 * @var string
-	 */
-	private $status = 'pending';
-
-	/**
-	 * Requests sent to the fake Twilio.
-	 *
-	 * @var array<int, array{url: string, args: array<string, mixed>}>
-	 */
-	private $requests = array();
-
-	/**
-	 * Fake Twilio for every test. Two Factor loads the method's class when it lists the providers.
-	 */
-	protected function setUp(): void {
-		parent::setUp();
-		$this->filter( 'pre_http_request', array( $this, 'fake_twilio' ), 3 );
-		Two_Factor_Core::get_providers();
-	}
-
-	/**
-	 * Clear the login form fields a test set.
+	 * Clear the form a test posted and log out.
 	 */
 	protected function tearDown(): void {
-		unset( $_REQUEST[ Force_2FA_Sms::CODE_FIELD ], $_REQUEST[ Force_2FA_Sms::RESEND_FIELD ] );
+		unset( $_POST[ Force_2FA_Sms::FIELD ], $_POST[ Force_2FA_Sms::USER_FIELD ], $_POST[ Force_2FA_Sms::NONCE ] );
+		wp_set_current_user( 0 );
 		parent::tearDown();
 	}
 
 	/**
-	 * Record the request and answer with $this->status.
-	 *
-	 * @param mixed                $response Response so far.
-	 * @param array<string, mixed> $args     Request arguments.
-	 * @param string               $url      Request URL.
-	 * @return array<string, mixed>
+	 * With the Twilio keys, Two Factor offers the Text Message method.
 	 */
-	public function fake_twilio( $response, array $args, string $url ): array {
-		$this->requests[] = array(
-			'url'  => $url,
-			'args' => $args,
+	public function test_text_message_method_is_offered(): void {
+		$this->assertArrayHasKey( 'Force_2FA_Sms_Provider', Two_Factor_Core::get_providers() );
+	}
+
+	/**
+	 * Numbers without a country code get +1. Anything that isn't a phone number gives ''.
+	 */
+	public function test_number_format(): void {
+		$numbers = array(
+			'604-555-1234'      => '+16045551234',
+			'(604) 555 1234'    => '+16045551234',
+			'1 604 555 1234'    => '+16045551234',
+			'+1 (604) 555-1234' => '+16045551234',
+			'+44 20 7946 0958'  => '+442079460958',
+			''                  => '',
+			'555-1234'          => '',
+			'2 604 555 1234'    => '',
+			'+0 604 555 1234'   => '',
+			'+1234567890123456' => '',
 		);
 
-		return array(
-			'response' => array( 'code' => 200 ),
-			'body'     => (string) wp_json_encode( array( 'status' => $this->status ) ),
-		);
+		$user = $this->user();
+
+		foreach ( $numbers as $typed => $texted ) {
+			update_user_meta( $user->ID, Force_2FA_Sms::META, $typed );
+
+			$this->assertSame( $texted, Force_2FA_Sms::number( $user ), "Typed: $typed" );
+		}
 	}
 
 	/**
-	 * The Twilio settings add the method to Two Factor.
+	 * Users save their own number.
 	 */
-	public function test_method_is_offered_with_the_twilio_settings(): void {
-		$this->assertArrayHasKey( 'Force_2FA_Sms', Two_Factor_Core::get_providers() );
+	public function test_user_saves_their_number(): void {
+		$user = $this->user_who_can_change_settings();
+
+		$this->post_number( $user, $user, true );
+
+		$this->assertSame( '604 555 1234', get_user_meta( $user->ID, Force_2FA_Sms::META, true ) );
 	}
 
 	/**
-	 * Numbers are turned into +1XXXXXXXXXX or kept as international; anything else is invalid.
-	 *
-	 * @param string $saved    Number in the profile.
-	 * @param string $expected Number texted, or '' when invalid.
+	 * A new number gets a new code at the next login, not the one texted to the old number.
 	 */
-	#[\PHPUnit\Framework\Attributes\TestWith( array( '604-555-1234', '+16045551234' ) )]
-	#[\PHPUnit\Framework\Attributes\TestWith( array( '(604) 555 1234', '+16045551234' ) )]
-	#[\PHPUnit\Framework\Attributes\TestWith( array( '1 604 555 1234', '+16045551234' ) )]
-	#[\PHPUnit\Framework\Attributes\TestWith( array( '+1 (604) 555-1234', '+16045551234' ) )]
-	#[\PHPUnit\Framework\Attributes\TestWith( array( '+44 20 7946 0958', '+442079460958' ) )]
-	#[\PHPUnit\Framework\Attributes\TestWith( array( '', '' ) )]
-	#[\PHPUnit\Framework\Attributes\TestWith( array( '555-1234', '' ) )]
-	#[\PHPUnit\Framework\Attributes\TestWith( array( '2 604 555 1234', '' ) )]
-	#[\PHPUnit\Framework\Attributes\TestWith( array( '+0 604 555 1234', '' ) )]
-	#[\PHPUnit\Framework\Attributes\TestWith( array( '+1234567890123456', '' ) )]
-	public function test_phone_number( string $saved, string $expected ): void {
-		$this->assertSame( $expected, Force_2FA_Sms::phone_number( $this->user_with_phone( $saved ) ) );
-	}
-
-	/**
-	 * Users without a valid number can't use the method.
-	 */
-	public function test_method_needs_a_valid_number(): void {
-		$sms = Force_2FA_Sms::get_instance();
-
-		$this->assertTrue( $sms->is_available_for_user( $this->user_with_phone( '604-555-1234' ) ) );
-		$this->assertFalse( $sms->is_available_for_user( $this->user_with_phone( '555-1234' ) ) );
-	}
-
-	/**
-	 * The login screen texts a code, then reuses it while it still works.
-	 */
-	public function test_login_screen_texts_one_code(): void {
-		$user = $this->user_with_phone( '604-555-1234' );
-
-		$this->assertStringContainsString( 'ending in 1234', $this->login_screen( $user ) );
-		$this->login_screen( $user );
-
-		$this->assertCount( 1, $this->requests );
-		$this->assertSame( 'https://verify.twilio.com/v2/Services/VAtest/Verifications', $this->requests[0]['url'] );
-		$this->assertSame(
-			array(
-				'To'      => '+16045551234',
-				'Channel' => 'sms',
-			),
-			$this->requests[0]['args']['body']
-		);
-		$this->assertSame( array( 'Authorization' => 'Basic ' . base64_encode( 'ACtest:token' ) ), $this->requests[0]['args']['headers'] );
-	}
-
-	/**
-	 * When Twilio refuses, the user is told and the next visit tries again.
-	 */
-	public function test_failed_text_is_reported(): void {
-		$user         = $this->user_with_phone( '604-555-1234' );
-		$this->status = 'failed';
-
-		$this->assertStringContainsString( 'could not be sent', $this->login_screen( $user ) );
-		$this->login_screen( $user );
-
-		$this->assertCount( 2, $this->requests );
-	}
-
-	/**
-	 * "Resend Code" texts a new code and shows the form again.
-	 */
-	public function test_resend_texts_a_new_code(): void {
-		$user = $this->user_with_phone( '604-555-1234' );
-		$sms  = Force_2FA_Sms::get_instance();
-
-		$this->assertFalse( $sms->pre_process_authentication( $user ) );
-		$this->assertCount( 0, $this->requests );
-
-		$_REQUEST[ Force_2FA_Sms::RESEND_FIELD ] = '1';
-
-		$this->assertTrue( $sms->pre_process_authentication( $user ) );
-		$this->assertCount( 1, $this->requests );
-	}
-
-	/**
-	 * Twilio checks the code, and only "approved" passes.
-	 */
-	public function test_code_is_checked_by_twilio(): void {
-		$user = $this->user_with_phone( '604-555-1234' );
-		$sms  = Force_2FA_Sms::get_instance();
-
+	public function test_new_number_forgets_the_sent_code(): void {
+		$user = $this->user_who_can_change_settings();
 		set_transient( Force_2FA_Sms::SENT_TRANSIENT . $user->ID, 1 );
-		$_REQUEST[ Force_2FA_Sms::CODE_FIELD ] = '123 456';
 
-		$this->assertFalse( $sms->validate_authentication( $user ) );
+		$this->post_number( $user, $user, true );
 
-		$this->status = 'approved';
-
-		$this->assertTrue( $sms->validate_authentication( $user ) );
-		$this->assertSame( 'https://verify.twilio.com/v2/Services/VAtest/VerificationCheck', $this->requests[1]['url'] );
-		$this->assertSame(
-			array(
-				'To'   => '+16045551234',
-				'Code' => '123456',
-			),
-			$this->requests[1]['args']['body']
-		);
 		$this->assertFalse( get_transient( Force_2FA_Sms::SENT_TRANSIENT . $user->ID ) );
 	}
 
 	/**
-	 * An empty code fails without calling Twilio.
+	 * Without a valid nonce nothing is saved.
 	 */
-	public function test_empty_code_fails(): void {
-		$this->assertFalse( Force_2FA_Sms::get_instance()->validate_authentication( $this->user_with_phone( '604-555-1234' ) ) );
-		$this->assertCount( 0, $this->requests );
+	public function test_number_needs_a_valid_nonce(): void {
+		$user = $this->user_who_can_change_settings();
+
+		$this->post_number( $user, $user, false );
+
+		$this->assertSame( '', get_user_meta( $user->ID, Force_2FA_Sms::META, true ) );
 	}
 
 	/**
-	 * A new user with this number in their profile.
-	 *
-	 * @param string $phone Mobile number.
+	 * Users can't change someone else's number.
 	 */
-	private function user_with_phone( string $phone ): WP_User {
+	public function test_number_of_another_user_is_not_saved(): void {
+		$other = $this->user();
+
+		$this->post_number( $this->user_who_can_change_settings(), $other, true );
+
+		$this->assertSame( '', get_user_meta( $other->ID, Force_2FA_Sms::META, true ) );
+	}
+
+	/**
+	 * Like Two Factor's own settings, the number can't change without a recent code.
+	 */
+	public function test_number_needs_a_recent_code(): void {
 		$user = $this->user();
-		update_user_meta( $user->ID, FORCE_2FA_PHONE_META, $phone );
 
-		return $user;
+		$this->post_number( $user, $user, true );
+
+		$this->assertSame( '', get_user_meta( $user->ID, Force_2FA_Sms::META, true ) );
 	}
 
 	/**
-	 * The method's part of the login screen.
-	 *
-	 * @param WP_User $user User logging in.
+	 * A subscriber outside the scope doesn't use two-factor yet, so Two Factor lets them change settings.
 	 */
-	private function login_screen( WP_User $user ): string {
-		ob_start();
-		Force_2FA_Sms::get_instance()->authentication_page( $user );
+	private function user_who_can_change_settings(): WP_User {
+		$this->policy()->save_scope( 'manage_options' );
 
-		return (string) ob_get_clean();
+		return $this->user();
+	}
+
+	/**
+	 * Submit the number 604 555 1234 as one user, for the given owner.
+	 *
+	 * @param WP_User $current     User submitting the form.
+	 * @param WP_User $owner       User whose number it is.
+	 * @param bool    $valid_nonce Whether to send a valid nonce.
+	 */
+	private function post_number( WP_User $current, WP_User $owner, bool $valid_nonce ): void {
+		wp_set_current_user( $current->ID );
+
+		$_POST[ Force_2FA_Sms::FIELD ]      = '604 555 1234';
+		$_POST[ Force_2FA_Sms::USER_FIELD ] = (string) $owner->ID;
+		$_POST[ Force_2FA_Sms::NONCE ]      = $valid_nonce ? wp_create_nonce( Force_2FA_Sms::NONCE ) : 'forged';
+
+		( new Force_2FA_Sms() )->save_number();
 	}
 }

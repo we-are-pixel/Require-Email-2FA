@@ -13,7 +13,7 @@ delete_option( 'force_2fa_enforced_capability' );
 $force_2fa_sub = get_user_by( 'login', 'sub' );
 
 if ( $force_2fa_sub ) {
-	foreach ( array( '_two_factor_enabled_providers', '_two_factor_provider', '_two_factor_backup_codes', '_two_factor_totp_key', 'billing_phone' ) as $force_2fa_key ) {
+	foreach ( array( '_two_factor_enabled_providers', '_two_factor_provider', '_two_factor_backup_codes', '_two_factor_totp_key', '_force_2fa_sms_phone' ) as $force_2fa_key ) {
 		delete_user_meta( $force_2fa_sub->ID, $force_2fa_key );
 	}
 }
