@@ -74,11 +74,12 @@ abstract class TestCase extends \PHPUnit\Framework\TestCase {
 	/**
 	 * Add a filter for this test only.
 	 *
-	 * @param string   $hook     Hook name.
-	 * @param callable $callback Callback.
+	 * @param string   $hook          Hook name.
+	 * @param callable $callback      Callback.
+	 * @param int      $accepted_args Number of arguments the callback takes.
 	 */
-	protected function filter( string $hook, callable $callback ): void {
-		add_filter( $hook, $callback );
+	protected function filter( string $hook, callable $callback, int $accepted_args = 1 ): void {
+		add_filter( $hook, $callback, 10, $accepted_args );
 		$this->filters[] = array( $hook, $callback );
 	}
 

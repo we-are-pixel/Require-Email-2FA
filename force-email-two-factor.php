@@ -44,6 +44,7 @@ require_once __DIR__ . '/includes/class-force-2fa-providers.php';
 require_once __DIR__ . '/includes/class-force-2fa-xmlrpc.php';
 require_once __DIR__ . '/includes/class-force-2fa-admin.php';
 require_once __DIR__ . '/includes/class-force-2fa-updater.php';
+require_once __DIR__ . '/includes/class-force-2fa-shortcode.php';
 
 register_activation_hook( __FILE__, array( 'Force_2FA_Admin', 'require_network_activation' ) );
 

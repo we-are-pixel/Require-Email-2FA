@@ -17,3 +17,5 @@ Requires two-factor login for every user on Pixel-managed sites. Built on the Tw
 * Unticking Email in Settings → Two-Factor no longer turns the codes off. Sites where it was unticked start emailing codes, so check that their email works.
 * On local copies (such as LocalWP) only people with an authenticator app are asked for a code.
 * Closed a few ways to log in without a code. Removed the optional blocking mode.
+* Optional text message codes through Twilio.
+* The [force_2fa_settings] shortcode puts the two-factor settings on any page.

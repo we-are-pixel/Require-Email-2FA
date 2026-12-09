@@ -11,5 +11,8 @@ parameters:
 	treatPhpDocTypesAsCertain: false
 	scanDirectories:
 		- vendor/yahnis-elsts
+	bootstrapFiles:
+		- tests/phpstan/bootstrap.php
 	scanFiles:
 		- tests/phpstan/two-factor.php
+		- tests/phpstan/webauthn.php
