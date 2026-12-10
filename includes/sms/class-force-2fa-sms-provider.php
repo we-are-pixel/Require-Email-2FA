@@ -7,8 +7,6 @@
 
 defined( 'ABSPATH' ) || exit;
 
-require_once __DIR__ . '/class-force-2fa-twilio.php';
-
 /**
  * Texts login codes to the mobile number the user entered in their Two-Factor settings.
  */
@@ -126,7 +124,7 @@ final class Force_2FA_Sms_Provider extends Two_Factor_Provider {
 			return new WP_Error( 'force_2fa_sms_too_many_codes', __( 'Too many codes were texted. Try again in an hour.', 'force-email-two-factor' ), array( 'status' => 429 ) );
 		}
 
-		if ( ! Force_2FA_Twilio::text_code( $number ) ) {
+		if ( ! Force_2FA_Sms::service()->text_code( $number ) ) {
 			return new WP_Error( 'force_2fa_sms_not_sent', __( 'The text message could not be sent. Check the number and try again.', 'force-email-two-factor' ), array( 'status' => 502 ) );
 		}
 
@@ -149,7 +147,7 @@ final class Force_2FA_Sms_Provider extends Two_Factor_Provider {
 		$number  = Force_2FA_Sms::format( (string) $request['number'] );
 		$code    = (string) preg_replace( '/\s+/', '', (string) $request['code'] );
 
-		if ( '' === $number || '' === $code || ! Force_2FA_Twilio::code_is_right( $number, $code ) ) {
+		if ( '' === $number || '' === $code || ! Force_2FA_Sms::service()->code_is_right( $number, $code ) ) {
 			return new WP_Error( 'force_2fa_sms_wrong_code', __( 'The code is not right. Check it or text a new one.', 'force-email-two-factor' ), array( 'status' => 400 ) );
 		}
 
@@ -226,7 +224,7 @@ final class Force_2FA_Sms_Provider extends Two_Factor_Provider {
 	public function validate_authentication( $user ): bool {
 		$code = self::sanitize_code_from_request( self::CODE_FIELD );
 
-		if ( ! $code || ! Force_2FA_Twilio::code_is_right( Force_2FA_Sms::number( $user ), $code ) ) {
+		if ( ! $code || ! Force_2FA_Sms::service()->code_is_right( Force_2FA_Sms::number( $user ), $code ) ) {
 			return false;
 		}
 
@@ -265,7 +263,7 @@ final class Force_2FA_Sms_Provider extends Two_Factor_Provider {
 	 * @return bool Whether the text message went out.
 	 */
 	private function send_code( WP_User $user ): bool {
-		if ( ! Force_2FA_Twilio::text_code( Force_2FA_Sms::number( $user ) ) ) {
+		if ( ! Force_2FA_Sms::service()->text_code( Force_2FA_Sms::number( $user ) ) ) {
 			return false;
 		}
 

@@ -10,7 +10,12 @@ defined( 'ABSPATH' ) || exit;
 /**
  * Texts codes and checks them through Twilio Verify, with the API key from wp-config.php.
  */
-final class Force_2FA_Twilio {
+final class Force_2FA_Twilio implements Force_2FA_Sms_Service {
+
+	/**
+	 * Settings in wp-config.php that Twilio needs.
+	 */
+	const SETTINGS = array( 'FORCE_2FA_TWILIO_API_KEY', 'FORCE_2FA_TWILIO_API_SECRET', 'FORCE_2FA_TWILIO_SERVICE_SID' );
 
 	/**
 	 * Twilio Verify endpoint: service SID, then "Verifications" or "VerificationCheck".
@@ -18,13 +23,28 @@ final class Force_2FA_Twilio {
 	const VERIFY_URL = 'https://verify.twilio.com/v2/Services/%s/%s';
 
 	/**
+	 * Whether all the Twilio settings are in wp-config.php.
+	 *
+	 * @return bool
+	 */
+	public static function is_set_up(): bool {
+		foreach ( self::SETTINGS as $setting ) {
+			if ( ! defined( $setting ) ) {
+				return false;
+			}
+		}
+
+		return true;
+	}
+
+	/**
 	 * Text a code to the number.
 	 *
 	 * @param string $number Number as +16045551234.
 	 * @return bool Whether the text message went out.
 	 */
-	public static function text_code( string $number ): bool {
-		$status = self::status(
+	public function text_code( string $number ): bool {
+		$status = $this->status(
 			'Verifications',
 			array(
 				'To'      => $number,
@@ -42,8 +62,8 @@ final class Force_2FA_Twilio {
 	 * @param string $code   Code the user entered.
 	 * @return bool
 	 */
-	public static function code_is_right( string $number, string $code ): bool {
-		$status = self::status(
+	public function code_is_right( string $number, string $code ): bool {
+		$status = $this->status(
 			'VerificationCheck',
 			array(
 				'To'   => $number,
@@ -61,7 +81,7 @@ final class Force_2FA_Twilio {
 	 * @param array<string, string> $body     Request fields.
 	 * @return string
 	 */
-	private static function status( string $endpoint, array $body ): string {
+	private function status( string $endpoint, array $body ): string {
 		$response = wp_remote_post(
 			sprintf( self::VERIFY_URL, FORCE_2FA_TWILIO_SERVICE_SID, $endpoint ),
 			array(

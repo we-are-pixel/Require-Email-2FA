@@ -23,6 +23,15 @@ final class SmsTest extends TestCase {
 	}
 
 	/**
+	 * Without an SMS service, Two Factor doesn't offer the Text Message method.
+	 */
+	public function test_text_message_method_needs_an_sms_service(): void {
+		$this->filter_value( 'force_2fa_sms_service', null );
+
+		$this->assertArrayNotHasKey( 'Force_2FA_Sms_Provider', Two_Factor_Core::get_providers() );
+	}
+
+	/**
 	 * Numbers without a country code get +1. Anything that isn't a phone number gives ''.
 	 */
 	public function test_number_format(): void {

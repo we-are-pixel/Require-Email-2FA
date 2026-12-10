@@ -1,21 +1,19 @@
 <?php
 /**
- * Optional text message codes through Twilio Verify.
+ * Optional text message codes.
  *
  * @package Force_2FA
  */
 
 defined( 'ABSPATH' ) || exit;
 
+require_once __DIR__ . '/interface-force-2fa-sms-service.php';
+require_once __DIR__ . '/class-force-2fa-twilio.php';
+
 /**
- * Turns on text message codes when the Twilio keys are in wp-config.php.
+ * Turns on text message codes when an SMS service is set up: Twilio by default, or another one through a filter.
  */
 final class Force_2FA_Sms {
-
-	/**
-	 * Settings in wp-config.php that turn on text message codes.
-	 */
-	const TWILIO_SETTINGS = array( 'FORCE_2FA_TWILIO_API_KEY', 'FORCE_2FA_TWILIO_API_SECRET', 'FORCE_2FA_TWILIO_SERVICE_SID' );
 
 	/**
 	 * User meta with the mobile number the user confirmed with a texted code.
@@ -28,30 +26,42 @@ final class Force_2FA_Sms {
 	const SENT_TRANSIENT = 'force_2fa_sms_sent_';
 
 	/**
-	 * Register hooks, only when all the Twilio keys are set.
+	 * Register hooks.
 	 */
 	public function __construct() {
-		foreach ( self::TWILIO_SETTINGS as $setting ) {
-			if ( ! defined( $setting ) ) {
-				return;
-			}
-		}
-
 		add_filter( 'two_factor_providers', array( $this, 'add_provider' ) );
 	}
 
 	/**
-	 * Add the Text Message method to Two Factor.
+	 * Add the Text Message method to Two Factor, only when an SMS service is set up.
 	 *
 	 * @param mixed $providers Provider classes mapped to their files.
 	 * @return mixed
 	 */
 	public function add_provider( $providers ) {
-		if ( is_array( $providers ) ) {
+		if ( is_array( $providers ) && null !== self::service() ) {
 			$providers[ Force_2FA_Sms_Provider::class ] = __DIR__ . '/class-force-2fa-sms-provider.php';
 		}
 
 		return $providers;
+	}
+
+	/**
+	 * The service that texts and checks codes, or null when none is set up.
+	 *
+	 * @return Force_2FA_Sms_Service|null
+	 */
+	public static function service(): ?Force_2FA_Sms_Service {
+		$service = Force_2FA_Twilio::is_set_up() ? new Force_2FA_Twilio() : null;
+
+		/**
+		 * Filters the SMS service, so another one can replace Twilio.
+		 *
+		 * @param Force_2FA_Sms_Service|null $service Service, or null when none is set up.
+		 */
+		$service = apply_filters( 'force_2fa_sms_service', $service );
+
+		return $service instanceof Force_2FA_Sms_Service ? $service : null;
 	}
 
 	/**

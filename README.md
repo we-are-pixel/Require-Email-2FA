@@ -21,6 +21,8 @@ Users can get their login code by text instead of email. The client's Twilio acc
 
 Users then enter their mobile number in their Two-Factor settings and confirm it with a texted code. That turns Text Message on.
 
+Another SMS service can replace Twilio: write a class that implements `Force_2FA_Sms_Service` and return it from the `force_2fa_sms_service` filter.
+
 ## If something breaks
 
 - Codes don't arrive: deactivate Two Factor, fix the email, then activate it again.
@@ -39,7 +41,7 @@ The 1.13.2 zip on GitHub has the wrong folder. Build the right one with `git arc
 - `FORCE_2FA_DISABLE_SELF_UPDATE` stops updates from GitHub.
 - `FORCE_2FA_TWILIO_API_KEY`, `FORCE_2FA_TWILIO_API_SECRET` and `FORCE_2FA_TWILIO_SERVICE_SID` turn on texts.
 
-Filters: `force_2fa_enforced_capability`, `force_2fa_excluded_roles`, `force_2fa_api_login_allowlist`, `force_2fa_self_update_enabled`, `force_2fa_user_is_exempt`.
+Filters: `force_2fa_enforced_capability`, `force_2fa_excluded_roles`, `force_2fa_api_login_allowlist`, `force_2fa_self_update_enabled`, `force_2fa_user_is_exempt`, `force_2fa_sms_service`.
 
 ## For developers
 

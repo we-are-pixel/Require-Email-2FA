@@ -180,6 +180,23 @@ final class SmsProviderTest extends TestCase {
 	}
 
 	/**
+	 * Another SMS service from the force_2fa_sms_service filter replaces Twilio.
+	 */
+	public function test_another_sms_service_replaces_twilio(): void {
+		require_once __DIR__ . '/../fixtures/sms-service.php';
+		$service = new Fake_Sms_Service();
+		$user    = $this->user_with_number( '604-555-1234' );
+		$this->filter_value( 'force_2fa_sms_service', $service );
+
+		$this->login_screen( $user );
+		$_REQUEST[ Force_2FA_Sms_Provider::CODE_FIELD ] = '123456';
+
+		$this->assertSame( array( '+16045551234' ), $service->texted );
+		$this->assertTrue( Force_2FA_Sms_Provider::get_instance()->validate_authentication( $user ) );
+		$this->assertCount( 0, $this->requests );
+	}
+
+	/**
 	 * The settings show the saved number and load the script that confirms a new one.
 	 */
 	public function test_settings_show_the_number_field(): void {
