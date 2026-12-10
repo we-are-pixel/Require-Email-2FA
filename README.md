@@ -10,25 +10,18 @@ Makes two-factor login mandatory on our client sites. It runs on top of the free
 
 Updates come through MainWP like any other plugin.
 
-## Text message codes
+## Text messages (optional)
 
-Users can get their login code by text instead of email. The client's Twilio account pays for each text.
-
-1. In Twilio, create a Verify service with SMS. Its name shows in the text.
-2. Create a Restricted API key that can only use Verify. Don't use the Auth Token: it opens the whole Twilio account.
-3. Add the key, its secret and the service SID to wp-config.php (settings below).
-4. If Settings → Two-Factor was ever saved, tick Text Message there.
-
-Users then enter their mobile number in their Two-Factor settings and confirm it with a texted code. That turns Text Message on.
-
-Another SMS service can replace Twilio: write a class that implements `Force_2FA_Sms_Service` and return it from the `force_2fa_sms_service` filter.
+1. In the client's Twilio account, create a Verify service and an API key limited to Verify. Twilio bills each text.
+2. Add the Twilio settings below to wp-config.php.
+3. If Settings → Two-Factor was ever saved, tick Text Message there.
 
 ## If something breaks
 
 - Codes don't arrive: deactivate Two Factor, fix the email, then activate it again.
 - You need the old version: delete the broken release on GitHub, then upload the old zip in MainWP with "Overwrite existing".
 - The plugin switched itself off: someone renamed the `Require-Email-2FA-main` folder or `force-email-two-factor.php`. Rename them back.
-- Texts don't arrive: look for "Twilio ... failed" in the PHP error log, then check Verify → Logs in Twilio. Email codes still work.
+- Texts don't arrive: check the PHP error log and Verify → Logs in Twilio.
 
 The 1.13.2 zip on GitHub has the wrong folder. Build the right one with `git archive --prefix=Require-Email-2FA-main/ --format=zip -o Require-Email-2FA-main.zip v1.13.2`.
 
@@ -45,4 +38,4 @@ Filters: `force_2fa_enforced_capability`, `force_2fa_excluded_roles`, `force_2fa
 
 ## For developers
 
-Run `composer check` before every pull request. To release, raise the version in `force-email-two-factor.php`, add a line to `readme.txt`, merge into main and approve the Release run.
+Run `composer check` before every pull request. To release, raise the version in `force-email-two-factor.php`, add a line to `readme.txt`, merge into main and approve the Release run. Another SMS service can replace Twilio through `force_2fa_sms_service`.
