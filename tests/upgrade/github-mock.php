@@ -26,7 +26,7 @@ add_filter(
 			return $respond( '{"plugins":[],"themes":[],"translations":[],"no_update":[]}' );
 		}
 
-		$release = json_decode( (string) @file_get_contents( ABSPATH . 'test-release.json' ), true ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged
+		$release = json_decode( (string) @file_get_contents( ABSPATH . 'test-release.json' ), true );
 
 		if ( ! $release || ! preg_match( '#^https://(?:api\.)?github\.com/(?:repos/)?we-are-pixel/Require-Email-2FA/([^?]*)#', $url, $match ) ) {
 			return $result;
