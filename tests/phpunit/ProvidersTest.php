@@ -39,14 +39,14 @@ final class ProvidersTest extends TestCase {
 	}
 
 	/**
-	 * The user's own method wins even when Email was saved as primary.
+	 * Email picked as Primary Method is asked for first, with the user's own method as the fallback.
 	 */
-	public function test_own_method_wins_over_a_saved_email_primary(): void {
+	public function test_email_picked_as_primary_is_asked_first(): void {
 		$user = $this->user();
 		$this->enable_totp( $user );
 		update_user_meta( $user->ID, Two_Factor_Core::PROVIDER_USER_META_KEY, 'Two_Factor_Email' );
 
-		$this->assertSame( 'Two_Factor_Totp', $this->primary( $user ) );
+		$this->assertSame( 'Two_Factor_Email', $this->primary( $user ) );
 	}
 
 	/**

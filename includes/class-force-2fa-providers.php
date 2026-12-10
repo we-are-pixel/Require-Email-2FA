@@ -82,7 +82,7 @@ final class Force_2FA_Providers {
 	}
 
 	/**
-	 * Ask for the user's own method first, and for Email only when they have none (never on local copies).
+	 * Ask for the user's own method before Email, unless they picked Email. Never Email on local copies.
 	 *
 	 * @param string $provider Provider key Two Factor picked.
 	 * @param int    $user_id  User ID.
@@ -99,7 +99,9 @@ final class Force_2FA_Providers {
 			return $this->first_own_method( $user ) ?? '';
 		}
 
-		if ( ! Force_2FA::two_factor_ready() || $this->policy->is_exempt( $user ) ) {
+		$picked_email = self::EMAIL === get_user_meta( $user->ID, Two_Factor_Core::PROVIDER_USER_META_KEY, true );
+
+		if ( $picked_email || ! Force_2FA::two_factor_ready() || $this->policy->is_exempt( $user ) ) {
 			return $provider;
 		}
 

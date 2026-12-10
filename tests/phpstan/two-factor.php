@@ -4,6 +4,8 @@
  */
 
 class Two_Factor_Core {
+	const PROVIDER_USER_META_KEY = '_two_factor_provider';
+
 	/**
 	 * @return array<string, object>
 	 */
