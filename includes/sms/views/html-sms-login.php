@@ -4,8 +4,9 @@
  *
  * @package Force_2FA
  *
- * @var bool   $sent        Whether the text message went out.
- * @var string $last_digits Last four digits of the mobile number.
+ * @var bool   $sent           Whether the text message went out.
+ * @var string $last_digits    Last four digits of the mobile number.
+ * @var bool   $email_fallback Whether the user can get a code by email instead.
  */
 
 defined( 'ABSPATH' ) || exit;
@@ -17,6 +18,8 @@ defined( 'ABSPATH' ) || exit;
 		/* translators: %s: last four digits of the mobile number */
 		echo esc_html( sprintf( __( 'A verification code has been texted to your mobile number ending in %s.', 'force-email-two-factor' ), $last_digits ) );
 		?>
+	<?php elseif ( $email_fallback ) : ?>
+		<?php esc_html_e( 'The text message could not be sent. Resend the code, or get one by email with the link below.', 'force-email-two-factor' ); ?>
 	<?php else : ?>
 		<?php esc_html_e( 'The text message could not be sent. Resend the code or use another method.', 'force-email-two-factor' ); ?>
 	<?php endif; ?>

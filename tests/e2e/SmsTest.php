@@ -16,8 +16,8 @@ final class SmsTest extends E2ETestCase {
 	 * wp-config.php settings that turn on text message codes.
 	 */
 	const SETTINGS = array(
-		'FORCE_2FA_TWILIO_ACCOUNT_SID' => 'ACtest',
-		'FORCE_2FA_TWILIO_AUTH_TOKEN'  => 'token',
+		'FORCE_2FA_TWILIO_API_KEY'     => 'SKtest',
+		'FORCE_2FA_TWILIO_API_SECRET'  => 'secret',
 		'FORCE_2FA_TWILIO_SERVICE_SID' => 'VAtest',
 	);
 
@@ -61,20 +61,31 @@ final class SmsTest extends E2ETestCase {
 	}
 
 	/**
-	 * The number saves from the wp-admin profile, where Two Factor shows its settings.
+	 * In the wp-admin profile, a new number gets a texted code and saves once the code is right.
 	 */
-	public function test_number_is_saved_from_the_profile(): void {
+	public function test_number_is_confirmed_from_the_profile(): void {
 		foreach ( self::SETTINGS as $name => $value ) {
 			self::define_constant( $name, $value );
 		}
 
-		$jar    = $this->session( 'sub', 'pass-sub' );
-		$fields = $this->hidden_fields( $this->request( $jar, '/wp-admin/profile.php' )['body'], '//form[@id="your-profile"]' );
+		$jar     = $this->session( 'sub', 'pass-sub' );
+		$profile = $this->request( $jar, '/wp-admin/profile.php' )['body'];
 
-		$fields['force_2fa_sms_phone'] = '604 555 1234';
-		$this->request( $jar, '/wp-admin/profile.php', $fields );
+		$this->assertSame( 1, preg_match( '/createNonceMiddleware\(\s*"(\w+)"\s*\)/', $profile, $nonce ) );
 
-		$this->assertSame( '604 555 1234', self::wp( 'user', 'meta', 'get', 'sub', '_force_2fa_sms_phone' ) );
+		$fields = array(
+			'_wpnonce' => $nonce[1],
+			'user_id'  => self::wp( 'user', 'get', 'sub', '--field=ID' ),
+			'number'   => '604 555 1234',
+		);
+
+		$this->assertSame( 200, $this->request( $jar, '/?rest_route=/force-2fa/v1/sms/code', $fields )['status'] );
+		$this->assertStringContainsString( '+16045551234', self::wp( 'option', 'get', 'force_2fa_tests_last_sms', '--format=json' ) );
+
+		$fields['code'] = '123456';
+
+		$this->assertSame( 200, $this->request( $jar, '/?rest_route=/force-2fa/v1/sms/number', $fields )['status'] );
+		$this->assertSame( '+16045551234', self::wp( 'user', 'meta', 'get', 'sub', '_force_2fa_sms_phone' ) );
 	}
 
 	/**

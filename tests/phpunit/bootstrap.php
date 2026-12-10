@@ -13,8 +13,8 @@ $_SERVER['SERVER_NAME'] = 'localhost';
 $_SERVER['REQUEST_URI'] = '/';
 
 define( 'WP_USE_THEMES', false );
-define( 'FORCE_2FA_TWILIO_ACCOUNT_SID', 'ACtest' );
-define( 'FORCE_2FA_TWILIO_AUTH_TOKEN', 'token' );
+define( 'FORCE_2FA_TWILIO_API_KEY', 'SKtest' );
+define( 'FORCE_2FA_TWILIO_API_SECRET', 'secret' );
 define( 'FORCE_2FA_TWILIO_SERVICE_SID', 'VAtest' );
 
 require $force_2fa_root . '/' . $force_2fa_mode . '/wp-load.php';

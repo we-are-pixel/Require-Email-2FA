@@ -15,17 +15,18 @@ Updates come through MainWP like any other plugin.
 Users can get their login code by text instead of email. The client's Twilio account pays for each text.
 
 1. In Twilio, create a Verify service with SMS. Its name shows in the text.
-2. Add the Twilio keys from the settings below to wp-config.php.
-3. If Settings → Two-Factor was ever saved, tick Text Message there.
+2. Create a Restricted API key that can only use Verify. Don't use the Auth Token: it opens the whole Twilio account.
+3. Add the key, its secret and the service SID to wp-config.php (settings below).
+4. If Settings → Two-Factor was ever saved, tick Text Message there.
 
-Users then turn on Text Message and enter their mobile number in their Two-Factor settings.
+Users then enter their mobile number in their Two-Factor settings and confirm it with a texted code. That turns Text Message on.
 
 ## If something breaks
 
 - Codes don't arrive: deactivate Two Factor, fix the email, then activate it again.
 - You need the old version: delete the broken release on GitHub, then upload the old zip in MainWP with "Overwrite existing".
 - The plugin switched itself off: someone renamed the `Require-Email-2FA-main` folder or `force-email-two-factor.php`. Rename them back.
-- Texts don't arrive: check Verify → Logs in Twilio. Email codes still work.
+- Texts don't arrive: look for "Twilio ... failed" in the PHP error log, then check Verify → Logs in Twilio. Email codes still work.
 
 The 1.13.2 zip on GitHub has the wrong folder. Build the right one with `git archive --prefix=Require-Email-2FA-main/ --format=zip -o Require-Email-2FA-main.zip v1.13.2`.
 
@@ -36,7 +37,7 @@ The 1.13.2 zip on GitHub has the wrong folder. Build the right one with `git arc
 - `FORCE_2FA_EXCLUDED_ROLES` lets some roles skip it.
 - `FORCE_2FA_API_LOGIN_ALLOWLIST` lets listed users log in over XML-RPC with an Application Password.
 - `FORCE_2FA_DISABLE_SELF_UPDATE` stops updates from GitHub.
-- `FORCE_2FA_TWILIO_ACCOUNT_SID`, `FORCE_2FA_TWILIO_AUTH_TOKEN` and `FORCE_2FA_TWILIO_SERVICE_SID` turn on texts.
+- `FORCE_2FA_TWILIO_API_KEY`, `FORCE_2FA_TWILIO_API_SECRET` and `FORCE_2FA_TWILIO_SERVICE_SID` turn on texts.
 
 Filters: `force_2fa_enforced_capability`, `force_2fa_excluded_roles`, `force_2fa_api_login_allowlist`, `force_2fa_self_update_enabled`, `force_2fa_user_is_exempt`.
 

@@ -7,6 +7,8 @@
 
 defined( 'ABSPATH' ) || exit;
 
+require_once __DIR__ . '/class-force-2fa-twilio.php';
+
 /**
  * Texts login codes to the mobile number the user entered in their Two-Factor settings.
  */
@@ -28,17 +30,136 @@ final class Force_2FA_Sms_Provider extends Two_Factor_Provider {
 	const CODE_LIFETIME = 10 * MINUTE_IN_SECONDS;
 
 	/**
-	 * Twilio Verify endpoint: service SID, then "Verifications" or "VerificationCheck".
+	 * REST namespace for confirming the number in the settings.
 	 */
-	const VERIFY_URL = 'https://verify.twilio.com/v2/Services/%s/%s';
+	const REST_NAMESPACE = 'force-2fa/v1';
+
+	/**
+	 * Codes the settings may text per user in an hour.
+	 */
+	const CODES_PER_HOUR = 5;
+
+	/**
+	 * Transient, per user ID, counting the codes the settings texted this hour.
+	 */
+	const CODES_TRANSIENT = 'force_2fa_sms_codes_';
 
 	/**
 	 * Register hooks.
 	 */
 	protected function __construct() {
 		add_action( 'two_factor_user_options_' . __CLASS__, array( $this, 'user_options' ) );
+		add_action( 'rest_api_init', array( $this, 'register_rest_routes' ) );
 
 		parent::__construct();
+	}
+
+	/**
+	 * Routes that text a code to a new number and save the number once the code is right.
+	 */
+	public function register_rest_routes(): void {
+		$fields = array(
+			'user_id' => array(
+				'required' => true,
+				'type'     => 'integer',
+			),
+			'number'  => array(
+				'required' => true,
+				'type'     => 'string',
+			),
+		);
+
+		register_rest_route(
+			self::REST_NAMESPACE,
+			'/sms/code',
+			array(
+				'methods'             => WP_REST_Server::CREATABLE,
+				'callback'            => array( $this, 'rest_text_code' ),
+				'permission_callback' => array( $this, 'rest_can_change_number' ),
+				'args'                => $fields,
+			)
+		);
+
+		register_rest_route(
+			self::REST_NAMESPACE,
+			'/sms/number',
+			array(
+				'methods'             => WP_REST_Server::CREATABLE,
+				'callback'            => array( $this, 'rest_save_number' ),
+				'permission_callback' => array( $this, 'rest_can_change_number' ),
+				'args'                => $fields + array(
+					'code' => array(
+						'required' => true,
+						'type'     => 'string',
+					),
+				),
+			)
+		);
+	}
+
+	/**
+	 * Same rule as Two Factor's own settings: the user can be edited and entered a code recently.
+	 *
+	 * @param WP_REST_Request $request Request.
+	 * @return bool|WP_Error
+	 */
+	public function rest_can_change_number( WP_REST_Request $request ) {
+		return Two_Factor_Core::rest_api_can_edit_user_and_update_two_factor_options( (int) $request['user_id'] );
+	}
+
+	/**
+	 * Text a code to the number typed in the settings.
+	 *
+	 * @param WP_REST_Request $request Request.
+	 * @return array<string, string>|WP_Error
+	 */
+	public function rest_text_code( WP_REST_Request $request ) {
+		$number = Force_2FA_Sms::format( (string) $request['number'] );
+		$counts = self::CODES_TRANSIENT . (int) $request['user_id'];
+		$texted = (int) get_transient( $counts );
+
+		if ( '' === $number ) {
+			return new WP_Error( 'force_2fa_sms_invalid_number', __( 'This number is not valid. Without a country code it needs 10 digits.', 'force-email-two-factor' ), array( 'status' => 400 ) );
+		}
+
+		if ( $texted >= self::CODES_PER_HOUR ) {
+			return new WP_Error( 'force_2fa_sms_too_many_codes', __( 'Too many codes were texted. Try again in an hour.', 'force-email-two-factor' ), array( 'status' => 429 ) );
+		}
+
+		if ( ! Force_2FA_Twilio::text_code( $number ) ) {
+			return new WP_Error( 'force_2fa_sms_not_sent', __( 'The text message could not be sent. Check the number and try again.', 'force-email-two-factor' ), array( 'status' => 502 ) );
+		}
+
+		set_transient( $counts, $texted + 1, HOUR_IN_SECONDS );
+
+		return array(
+			/* translators: %s: last four digits of the mobile number */
+			'message' => sprintf( __( 'A verification code has been texted to your mobile number ending in %s.', 'force-email-two-factor' ), substr( $number, -4 ) ),
+		);
+	}
+
+	/**
+	 * Save the number and turn the method on once the texted code is right.
+	 *
+	 * @param WP_REST_Request $request Request.
+	 * @return array<string, string>|WP_Error
+	 */
+	public function rest_save_number( WP_REST_Request $request ) {
+		$user_id = (int) $request['user_id'];
+		$number  = Force_2FA_Sms::format( (string) $request['number'] );
+		$code    = (string) preg_replace( '/\s+/', '', (string) $request['code'] );
+
+		if ( '' === $number || '' === $code || ! Force_2FA_Twilio::code_is_right( $number, $code ) ) {
+			return new WP_Error( 'force_2fa_sms_wrong_code', __( 'The code is not right. Check it or text a new one.', 'force-email-two-factor' ), array( 'status' => 400 ) );
+		}
+
+		update_user_meta( $user_id, Force_2FA_Sms::META, $number );
+		delete_transient( Force_2FA_Sms::SENT_TRANSIENT . $user_id );
+		Two_Factor_Core::enable_provider_for_user( $user_id, __CLASS__ );
+
+		return array(
+			'message' => __( 'Your number is confirmed and Text Message is on.', 'force-email-two-factor' ),
+		);
 	}
 
 	/**
@@ -71,7 +192,9 @@ final class Force_2FA_Sms_Provider extends Two_Factor_Provider {
 			$sent = $this->send_code( $user );
 		}
 
-		$last_digits = substr( Force_2FA_Sms::number( $user ), -4 );
+		$last_digits    = substr( Force_2FA_Sms::number( $user ), -4 );
+		$providers      = Two_Factor_Core::get_available_providers_for_user( $user );
+		$email_fallback = is_array( $providers ) && isset( $providers[ Force_2FA_Providers::EMAIL ] );
 
 		require_once ABSPATH . 'wp-admin/includes/template.php';
 		include __DIR__ . '/views/html-sms-login.php';
@@ -103,19 +226,7 @@ final class Force_2FA_Sms_Provider extends Two_Factor_Provider {
 	public function validate_authentication( $user ): bool {
 		$code = self::sanitize_code_from_request( self::CODE_FIELD );
 
-		if ( ! $code ) {
-			return false;
-		}
-
-		$status = $this->twilio_status(
-			'VerificationCheck',
-			array(
-				'To'   => Force_2FA_Sms::number( $user ),
-				'Code' => $code,
-			)
-		);
-
-		if ( 'approved' !== $status ) {
+		if ( ! $code || ! Force_2FA_Twilio::code_is_right( Force_2FA_Sms::number( $user ), $code ) ) {
 			return false;
 		}
 
@@ -140,8 +251,9 @@ final class Force_2FA_Sms_Provider extends Two_Factor_Provider {
 	 * @param WP_User $user User being edited.
 	 */
 	public function user_options( WP_User $user ): void {
-		$saved  = (string) get_user_meta( $user->ID, Force_2FA_Sms::META, true );
-		$number = Force_2FA_Sms::number( $user );
+		wp_enqueue_script( 'force-2fa-sms-options', plugins_url( 'js/sms-options.js', __FILE__ ), array( 'wp-api-fetch' ), FORCE_2FA_VERSION, true );
+
+		$saved = (string) get_user_meta( $user->ID, Force_2FA_Sms::META, true );
 
 		include __DIR__ . '/views/html-sms-options.php';
 	}
@@ -153,44 +265,12 @@ final class Force_2FA_Sms_Provider extends Two_Factor_Provider {
 	 * @return bool Whether the text message went out.
 	 */
 	private function send_code( WP_User $user ): bool {
-		$status = $this->twilio_status(
-			'Verifications',
-			array(
-				'To'      => Force_2FA_Sms::number( $user ),
-				'Channel' => 'sms',
-			)
-		);
-
-		if ( 'pending' !== $status ) {
+		if ( ! Force_2FA_Twilio::text_code( Force_2FA_Sms::number( $user ) ) ) {
 			return false;
 		}
 
 		set_transient( Force_2FA_Sms::SENT_TRANSIENT . $user->ID, 1, self::CODE_LIFETIME );
 
 		return true;
-	}
-
-	/**
-	 * Call Twilio Verify and return the verification status, or '' when the call failed.
-	 *
-	 * @param string                $endpoint "Verifications" or "VerificationCheck".
-	 * @param array<string, string> $body     Request fields.
-	 * @return string
-	 */
-	private function twilio_status( string $endpoint, array $body ): string {
-		$response = wp_remote_post(
-			sprintf( self::VERIFY_URL, FORCE_2FA_TWILIO_SERVICE_SID, $endpoint ),
-			array(
-				'headers' => array(
-					// phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_encode -- HTTP Basic auth.
-					'Authorization' => 'Basic ' . base64_encode( FORCE_2FA_TWILIO_ACCOUNT_SID . ':' . FORCE_2FA_TWILIO_AUTH_TOKEN ),
-				),
-				'body'    => $body,
-			)
-		);
-
-		$data = json_decode( wp_remote_retrieve_body( $response ), true );
-
-		return isset( $data['status'] ) && is_string( $data['status'] ) ? $data['status'] : '';
 	}
 }

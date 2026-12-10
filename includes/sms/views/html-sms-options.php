@@ -1,23 +1,26 @@
 <?php
 /**
- * Two-Factor settings View: the mobile number for text message codes.
+ * Two-Factor settings View: the mobile number for text message codes, confirmed with a texted code.
  *
  * @package Force_2FA
  *
- * @var WP_User $user   User being edited.
- * @var string  $saved  Number as the user typed it.
- * @var string  $number Number that gets the codes, or '' when it is invalid.
+ * @var WP_User $user  User being edited.
+ * @var string  $saved Confirmed number.
  */
 
 defined( 'ABSPATH' ) || exit;
 
 ?>
-<p>
-	<label for="force-2fa-sms-phone"><?php esc_html_e( 'Mobile number:', 'force-email-two-factor' ); ?></label>
-	<input type="tel" id="force-2fa-sms-phone" name="<?php echo esc_attr( Force_2FA_Sms::FIELD ); ?>" value="<?php echo esc_attr( $saved ); ?>" autocomplete="tel">
-	<input type="hidden" name="<?php echo esc_attr( Force_2FA_Sms::USER_FIELD ); ?>" value="<?php echo esc_attr( (string) $user->ID ); ?>">
-	<?php wp_nonce_field( Force_2FA_Sms::NONCE, Force_2FA_Sms::NONCE, false ); ?>
-</p>
-<?php if ( '' !== $saved && '' === $number ) : ?>
-	<p><?php esc_html_e( 'This number is not valid. Without a country code it needs 10 digits.', 'force-email-two-factor' ); ?></p>
-<?php endif; ?>
+<div data-force-2fa-sms data-user-id="<?php echo esc_attr( (string) $user->ID ); ?>" data-path="<?php echo esc_attr( '/' . Force_2FA_Sms_Provider::REST_NAMESPACE . '/sms/' ); ?>">
+	<p>
+		<label for="force-2fa-sms-number"><?php esc_html_e( 'Mobile number:', 'force-email-two-factor' ); ?></label>
+		<input type="tel" id="force-2fa-sms-number" value="<?php echo esc_attr( $saved ); ?>" autocomplete="tel" data-sms-number>
+		<button type="button" class="button" data-sms-send><?php esc_html_e( 'Text me a code', 'force-email-two-factor' ); ?></button>
+	</p>
+	<p data-sms-step hidden>
+		<label for="force-2fa-sms-code"><?php esc_html_e( 'Verification Code:', 'force-email-two-factor' ); ?></label>
+		<input type="text" id="force-2fa-sms-code" inputmode="numeric" autocomplete="one-time-code" data-sms-code>
+		<button type="button" class="button" data-sms-verify><?php esc_html_e( 'Verify', 'force-email-two-factor' ); ?></button>
+	</p>
+	<p role="status" data-sms-message></p>
+</div>

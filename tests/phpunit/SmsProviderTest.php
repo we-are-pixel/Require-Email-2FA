@@ -10,6 +10,8 @@ namespace Force_2FA\Tests;
 use Force_2FA_Sms;
 use Force_2FA_Sms_Provider;
 use Two_Factor_Core;
+use WP_REST_Request;
+use WP_REST_Response;
 use WP_User;
 
 /**
@@ -41,10 +43,11 @@ final class SmsProviderTest extends TestCase {
 	}
 
 	/**
-	 * Clear the login form fields a test set.
+	 * Clear the login form fields a test set and log out.
 	 */
 	protected function tearDown(): void {
 		unset( $_REQUEST[ Force_2FA_Sms_Provider::CODE_FIELD ], $_REQUEST[ Force_2FA_Sms_Provider::RESEND_FIELD ] );
+		wp_set_current_user( 0 );
 		parent::tearDown();
 	}
 
@@ -96,7 +99,7 @@ final class SmsProviderTest extends TestCase {
 			),
 			$this->requests[0]['args']['body']
 		);
-		$this->assertSame( array( 'Authorization' => 'Basic ' . base64_encode( 'ACtest:token' ) ), $this->requests[0]['args']['headers'] );
+		$this->assertSame( array( 'Authorization' => 'Basic ' . base64_encode( 'SKtest:secret' ) ), $this->requests[0]['args']['headers'] );
 	}
 
 	/**
@@ -110,6 +113,19 @@ final class SmsProviderTest extends TestCase {
 		$this->login_screen( $user );
 
 		$this->assertCount( 2, $this->requests );
+	}
+
+	/**
+	 * After a failed text, the screen points to email only for users who have Email.
+	 */
+	public function test_failed_text_points_to_email_only_when_the_user_has_it(): void {
+		$this->status = 'failed';
+
+		$this->assertStringContainsString( 'get one by email', $this->login_screen( $this->user_with_number( '604-555-1234' ) ) );
+
+		$this->policy()->save_scope( 'manage_options' );
+
+		$this->assertStringContainsString( 'use another method', $this->login_screen( $this->user_with_number( '604-555-1234' ) ) );
 	}
 
 	/**
@@ -164,18 +180,149 @@ final class SmsProviderTest extends TestCase {
 	}
 
 	/**
-	 * The settings show the number field and say when the number is invalid.
+	 * The settings show the saved number and load the script that confirms a new one.
 	 */
 	public function test_settings_show_the_number_field(): void {
-		$user = $this->user_with_number( '555-1234' );
+		$user = $this->user_with_number( '+16045551234' );
 
 		ob_start();
 		Force_2FA_Sms_Provider::get_instance()->user_options( $user );
 		$html = (string) ob_get_clean();
 
-		$this->assertStringContainsString( 'name="force_2fa_sms_phone" value="555-1234"', $html );
-		$this->assertStringContainsString( 'name="force_2fa_sms_phone_nonce"', $html );
-		$this->assertStringContainsString( 'not valid', $html );
+		$this->assertStringContainsString( 'id="force-2fa-sms-number" value="+16045551234"', $html );
+		$this->assertStringContainsString( 'data-user-id="' . $user->ID . '"', $html );
+		$this->assertTrue( wp_script_is( 'force-2fa-sms-options' ) );
+	}
+
+	/**
+	 * The settings text a code to a new number.
+	 */
+	public function test_settings_text_a_code_to_a_new_number(): void {
+		$response = $this->rest( 'code', $this->user_who_can_change_settings(), array( 'number' => '604 555 1234' ) );
+
+		$this->assertSame( 200, $response->get_status() );
+		$this->assertStringContainsString( 'ending in 1234', $response->get_data()['message'] );
+		$this->assertSame( 'https://verify.twilio.com/v2/Services/VAtest/Verifications', $this->requests[0]['url'] );
+		$this->assertSame( '+16045551234', $this->requests[0]['args']['body']['To'] );
+	}
+
+	/**
+	 * The settings text at most a few codes an hour per user.
+	 */
+	public function test_settings_text_a_few_codes_an_hour(): void {
+		$user = $this->user_who_can_change_settings();
+
+		for ( $i = 0; $i < Force_2FA_Sms_Provider::CODES_PER_HOUR; $i++ ) {
+			$this->rest( 'code', $user, array( 'number' => '604 555 1234' ) );
+		}
+
+		$this->assertSame( 429, $this->rest( 'code', $user, array( 'number' => '604 555 1234' ) )->get_status() );
+		$this->assertCount( Force_2FA_Sms_Provider::CODES_PER_HOUR, $this->requests );
+	}
+
+	/**
+	 * A failed Twilio call is logged with Twilio's error code.
+	 */
+	public function test_failed_twilio_call_is_logged(): void {
+		$log      = (string) tempnam( sys_get_temp_dir(), 'force-2fa-log' );
+		$previous = (string) ini_set( 'error_log', $log );
+
+		$this->filter(
+			'pre_http_request',
+			function (): array {
+				return array(
+					'response' => array( 'code' => 401 ),
+					'body'     => '{"code":20003,"status":401}',
+				);
+			}
+		);
+
+		$page = $this->login_screen( $this->user_with_number( '604-555-1234' ) );
+		ini_set( 'error_log', $previous );
+
+		$this->assertStringContainsString( 'could not be sent', $page );
+		$this->assertStringContainsString( 'Twilio Verifications failed (HTTP 401, Twilio error 20003)', (string) file_get_contents( $log ) );
+	}
+
+	/**
+	 * An invalid number is refused before anything is texted.
+	 */
+	public function test_invalid_number_is_refused(): void {
+		$response = $this->rest( 'code', $this->user_who_can_change_settings(), array( 'number' => 'not a number' ) );
+
+		$this->assertSame( 400, $response->get_status() );
+		$this->assertSame( 'force_2fa_sms_invalid_number', $response->as_error()->get_error_code() );
+		$this->assertCount( 0, $this->requests );
+	}
+
+	/**
+	 * The number is saved, and the method turned on, only with the right code.
+	 */
+	public function test_number_is_saved_once_the_code_is_right(): void {
+		$user   = $this->user_who_can_change_settings();
+		$fields = array(
+			'number' => '604 555 1234',
+			'code'   => '123456',
+		);
+		set_transient( Force_2FA_Sms::SENT_TRANSIENT . $user->ID, 1 );
+
+		$this->assertSame( 400, $this->rest( 'number', $user, $fields )->get_status() );
+		$this->assertSame( '', get_user_meta( $user->ID, Force_2FA_Sms::META, true ) );
+
+		$this->status = 'approved';
+
+		$this->assertSame( 200, $this->rest( 'number', $user, $fields )->get_status() );
+		$this->assertSame( '+16045551234', get_user_meta( $user->ID, Force_2FA_Sms::META, true ) );
+		$this->assertContains( 'Force_2FA_Sms_Provider', Two_Factor_Core::get_enabled_providers_for_user( $user ) );
+		$this->assertFalse( get_transient( Force_2FA_Sms::SENT_TRANSIENT . $user->ID ) );
+	}
+
+	/**
+	 * Users can't change someone else's number.
+	 */
+	public function test_number_of_another_user_is_not_changed(): void {
+		$current = $this->user_who_can_change_settings();
+
+		$response = $this->rest( 'code', $this->user(), array( 'number' => '604 555 1234' ), $current );
+
+		$this->assertSame( 403, $response->get_status() );
+		$this->assertCount( 0, $this->requests );
+	}
+
+	/**
+	 * Like Two Factor's own settings, the number can't change without a recent code.
+	 */
+	public function test_number_needs_a_recent_code(): void {
+		$response = $this->rest( 'code', $this->user(), array( 'number' => '604 555 1234' ) );
+
+		$this->assertSame( 'revalidation_required', $response->as_error()->get_error_code() );
+		$this->assertCount( 0, $this->requests );
+	}
+
+	/**
+	 * A subscriber outside the scope doesn't use two-factor yet, so Two Factor lets them change settings.
+	 */
+	private function user_who_can_change_settings(): WP_User {
+		$this->policy()->save_scope( 'manage_options' );
+
+		return $this->user();
+	}
+
+	/**
+	 * Call one of the settings routes.
+	 *
+	 * @param string                $route   "code" or "number".
+	 * @param WP_User               $owner   User whose number it is.
+	 * @param array<string, string> $fields  Other request fields.
+	 * @param WP_User|null          $current User calling the route, the owner by default.
+	 */
+	private function rest( string $route, WP_User $owner, array $fields, ?WP_User $current = null ): WP_REST_Response {
+		wp_set_current_user( ( $current ?? $owner )->ID );
+
+		$request = new WP_REST_Request( 'POST', '/' . Force_2FA_Sms_Provider::REST_NAMESPACE . '/sms/' . $route );
+		$request->set_body_params( array( 'user_id' => $owner->ID ) + $fields );
+
+		return rest_do_request( $request );
 	}
 
 	/**

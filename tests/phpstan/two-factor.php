@@ -20,6 +20,19 @@ class Two_Factor_Core {
 	 * @return bool
 	 */
 	public static function current_user_can_update_two_factor_options( $context = 'display' ) {}
+
+	/**
+	 * @param int $user_id
+	 * @return bool|WP_Error
+	 */
+	public static function rest_api_can_edit_user_and_update_two_factor_options( $user_id ) {}
+
+	/**
+	 * @param int    $user_id
+	 * @param string $new_provider
+	 * @return bool
+	 */
+	public static function enable_provider_for_user( $user_id, $new_provider ) {}
 }
 
 abstract class Two_Factor_Provider {
